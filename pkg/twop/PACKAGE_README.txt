@@ -51,22 +51,25 @@ TwoPTheoryPBlockGroups(p) and TwoPTheoryPrimitiveGroups(p) construct the
 individual cases. TwoPTheoryPrimeGroups(p) constructs the classified prime-
 degree inputs, including explicit projective point and dual actions.
 
-For the exceptional pair lifts at p=7 and p=23, the constructor enumerates
-the invariant binary kernels as cyclic ideals. For each quotient of the
-binary permutation module it solves the relator equations for cocycles and
-factors out the coboundaries. The extra PGL(2,11) action is constructed on
+For nonsolvable tops outside the families with the known kernels 0, C, A and
+E, the invariant binary kernels are the submodules of the binary permutation
+module, found with the MeatAxe. For the exceptional pair lifts at p=7 and
+p=23, the constructor solves the relator equations for cocycles on each
+quotient and factors out the coboundaries. The extra PGL(2,11) action is constructed on
 cosets of A5. The direct prime and primitive providers also use fixed
 generators for standard primitive actions in degrees 11 and 22.
 
 Limits and validation
 
-The mathematics applies to all primes. The software is deliberately bounded
-by explicit limits on binary-word visits and matrix size. A declined call
-never returns an empty or partial list as a complete answer. Inspect
-TwoPTheoryConstruction(p,options) before increasing limits. Its default
-max_candidates is 65536. For example p=127 declines because the first affine
-necklace calculation requires 262144 binary words; no p=127 construction has
-been claimed. Counting formulas predict the output but do not create groups.
+The mathematics applies to all primes. The affine pair groups are visited as
+binary necklaces of length t, the number of multiplier orbits on the
+nonconstant factors of x^p-1, and the call declines when 2^t exceeds
+max_candidates, by default 2^22. A declined call never returns an empty or
+partial list as a complete answer. For p=127, t is at most 18 and the
+construction gives 59033 groups. The PSL(7,2) top there has 14 invariant
+binary kernels, and H^1 vanishes on each quotient, which was checked with
+the cocycle equations. Counting formulas predict the output but do not
+create groups.
 
 Complete catalogue bijections were checked for every prime through 23
 (degrees 4 through 46). Fresh generator orders, transitivity and the relevant
