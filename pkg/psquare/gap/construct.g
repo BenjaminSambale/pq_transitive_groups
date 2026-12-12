@@ -39,16 +39,6 @@ BindGlobal("PSquareSimpleInputs",function(prime)
   Add(locals,rec(index:=h.index,group:=h.group,normalizer:=N,normalizer_index:=e,outer:=out));
  fi;od;return locals;
 end);
-# The original quotient calculation is retained for the CRT timing control.
-BindGlobal("PSquareLegacyParts", function(p, moduli, prime, locals, opts)
-    local result;
-    result := PSquareQuotientSequence(p, moduli, prime, opts);
-    if not result.complete then return result; fi;
-    result.primitive := PSquarePrimitiveGroups(p, locals, opts);
-    if not result.primitive.complete then return result.primitive; fi;
-    return result;
-end);
-
 BindGlobal("PSquareSerialParts", function(p, moduli, prime, locals, opts)
     local started, prepared, preflight, primitive, tops, plans, i, ring, top, ctx, plan,
         quotients, quotient, counts, work, quotientStart, topStart, progress;
@@ -103,10 +93,9 @@ BindGlobal("PSquareRequest", function(arguments)
 end);
 
 BindGlobal("PSquareConstruct",function(arguments, computeParts)
- local request,p,opts,start,prime,locals,quotients,es,e,result,primitive,groups,records,counts,
+ local request,p,opts,start,prime,locals,es,e,result,primitive,groups,records,counts,
        add,m,beta,z,rho1,rho2,tau,teich,hat,alpha,delta,torus,aa,bb,d,r,i,j,
-       gamma,pi,pprime,s,h1,h2,n1,n2,inv,gens,aug,lambda,h,chi,row,L,out,
-       localgens,lifted,qu,sigma,exponents,u,v,perm,g,check,maxdegree;
+       gamma,pi,pprime,s,h1,h2,n1,n2,inv,gens,aug,lambda,h,chi,g,check,maxdegree;
  request:=PSquareRequest(arguments);p:=request.prime;opts:=request.options;
  start:=Runtime();check:=false;if IsBound(opts.check_orders)then check:=opts.check_orders;fi;
  if p=2 then
@@ -124,7 +113,7 @@ BindGlobal("PSquareConstruct",function(arguments, computeParts)
  locals:=PSquareSimpleInputs(prime);es:=Set(List(locals,x->x.normalizer_index));
  result:=computeParts(p,es,prime,locals,opts);
  if not result.complete then result.prime:=p;return result;fi;
- quotients:=result.quotients;primitive:=result.primitive;
+ primitive:=result.primitive;
  m:=p-1;beta:=Int(Z(p));groups:=[];records:=[];
  counts:=rec(normal_cyclic:=0,normal_elementary_type:=0,elementary_sylow:=0,augmentation:=0,full_wreath:=0,primitive:=0);
  add:=function(g,kind,param,expected)
@@ -176,23 +165,9 @@ BindGlobal("PSquareConstruct",function(arguments, computeParts)
    add(Group(gens),"augmentation",[h1.index,e,d,r],p^(p-1)*Size(h1.group)*e/d);
   od;od;
  od;od;
- for result in quotients do for row in result.records do
-  e:=row.modulus;
-  for L in Filtered(locals,x->x.normalizer_index=e)do
-   out:=L.outer;
-   localgens:=Concatenation(List([1..p],j->List(GeneratorsOfGroup(L.group),g->PSquareLocal(g,j,p))));lifted:=[];
-   for qu in GeneratorsOfGroup(row.group)do
-    sigma:=[];exponents:=[];
-    for j in [1..p]do u:=((j-1)*e+1)^qu;sigma[j]:=QuoInt(u-1,e)+1;exponents[j]:=(u-1)mod e;od;
-    perm:=PermList(List([0..p^2-1],t->sigma[t mod p+1]+p*((QuoInt(t,p)+1)^(out^exponents[t mod p+1])-1)));
-    Add(lifted,perm);
-   od;
-   add(Group(Concatenation(localgens,lifted)),"full_wreath",[L.index,e,row.top_index,row.kernel_order],Size(L.group)^p*row.order);
-  od;
- od;od;
  for g in primitive.groups do add(g,"primitive",[],Size(g));od;
  return rec(complete:=true,status:="complete",prime:=p,degree:=p^2,groups:=groups,
-  total:=Length(groups),counts:=counts,records:=records,quotients:=quotients,
+  total:=Length(groups),counts:=counts,records:=records,
   prime_inputs:=prime,simple_inputs:=locals,prime_provider:=prime[1].provider,
   primitive_provider:=primitive.provider,cpu_ms:=Runtime()-start);
 end);
@@ -204,7 +179,7 @@ BindGlobal("PSquareCompactConstruction", function(arguments, computeParts, detai
     result := PSquareConstruct(arguments, function(p, moduli, prime, locals, opts)
         parts := computeParts(p, moduli, prime, locals, opts);
         if not parts.complete then return parts; fi;
-        return rec(complete := true, primitive := parts.primitive, quotients := []);
+        return rec(complete := true, primitive := parts.primitive);
     end);
     if result.complete and request.prime <> 2 then
         assembling := NanosecondsSinceEpoch();

@@ -76,7 +76,7 @@ BindGlobal("PrimeSquareTransitiveGroupIndex", function(arg)
         primitive := PSquarePrimitiveGroups(p, locals, opts);
         if not primitive.complete then return primitive; fi;
         rings := preflight.rings;
-        return rec(complete := true, primitive := primitive, quotients := []);
+        return rec(complete := true, primitive := primitive);
     end);
     if not result.complete then return result; fi;
     result.eager_groups := result.groups;

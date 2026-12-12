@@ -3,11 +3,6 @@ BindGlobal("PSquareAxis",function(g,axis,p)
  if axis=1 then return PermList(List([0..p^2-1],t->(t mod p+1)^g+p*QuoInt(t,p)));
  else return PermList(List([0..p^2-1],t->t mod p+p*((QuoInt(t,p)+1)^g-1)+1));fi;
 end);
-BindGlobal("PSquareLocal",function(g,j,p)
- return PermList(List([0..p^2-1],function(t)
-  if t mod p=j-1 then return j+p*((QuoInt(t,p)+1)^g-1);fi;return t+1;
- end));
-end);
 BindGlobal("PSquareInvolutoryUnits",function(t)
  local collected,power,q,roots,res,modulus,next,a,b;
  if t=1 then return [0];fi;res:=[0];modulus:=1;
