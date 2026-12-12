@@ -324,3 +324,154 @@ PQAffineBlockGroups := function(s,m,h,sections)
   od;
   return out;
 end;
+# Row echelon form over Z/p^a in the first width columns, in the sense of
+# Howell: whenever a pivot p^v is chosen, the row times p^(a-v) is put back
+# into the pool. Then every element of the span that vanishes before a
+# column is a combination of the pivot rows from that column on, and the
+# rows left over span the elements that vanish in all width columns.
+PQHowellForm := function(rows,p,a,width)
+  local n, pool, pivots, col, best, bestValuation, i, x, v, r, extra;
+  n := p^a;
+  pool := Filtered(List(rows,r->r mod n),r->not IsZero(r));
+  pivots := [];
+  for col in [1..width] do
+    best := 0;
+    bestValuation := a;
+    for i in [1..Length(pool)] do
+      x := pool[i][col];
+      if x<>0 then
+        v := PValuation(x,p);
+        if v<bestValuation then
+          best := i;
+          bestValuation := v;
+          if v=0 then break; fi;
+        fi;
+      fi;
+    od;
+    if best=0 then continue; fi;
+    r := pool[best];
+    Remove(pool,best);
+    r := r*((p^bestValuation/r[col]) mod n) mod n;
+    for i in [1..Length(pool)] do
+      x := pool[i][col];
+      if x<>0 then pool[i] := (pool[i]-(x/p^bestValuation)*r) mod n; fi;
+    od;
+    Add(pivots,rec(column:=col,valuation:=bestValuation,row:=r));
+    extra := p^(a-bestValuation)*r mod n;
+    if not IsZero(extra) then Add(pool,extra); fi;
+    pool := Filtered(pool,r->not IsZero(r));
+  od;
+  return rec(pivots:=pivots,rest:=pool);
+end;
+
+# The unique representative of x modulo the span of a Howell form with
+# every pivot entry reduced below p^v.
+PQHowellReduce := function(x,form,p,a)
+  local n, pivot, y, q;
+  n := p^a;
+  x := x mod n;
+  for pivot in form.pivots do
+    y := x[pivot.column];
+    if y>=p^pivot.valuation then
+      q := QuoInt(y,p^pivot.valuation);
+      x := (x-q*pivot.row) mod n;
+    fi;
+  od;
+  return x;
+end;
+
+# A presentation on a small generating set. The size of the cocycle
+# equations grows with the square of the number of generators, and only
+# linearly with the number and length of the relators.
+PQSmallPresentation := function(h)
+  local generators, iso;
+  generators := SmallGeneratingSet(h);
+  iso := IsomorphismFpGroupByGenerators(h,generators);
+  return rec(generators:=generators,
+             relators:=List(RelatorsOfFpGroup(Image(iso)),LetterRepAssocWord));
+end;
+
+# Complement classes over a multiplier modulus e prime to the degree m of
+# a self-normalizing top. On the l-primary component, with n = l^a, the
+# Smith form of K + nZ^m gives an integer matrix Q such that x lies in
+# K + nZ^m exactly when x*Q = 0 mod n. The cocycles are the solutions mod n
+# of the relator equations composed with Q. The classes are taken modulo
+# the coboundaries and K in every generator slot, by closing the cocycle
+# generators under addition in reduced form. Since the top is
+# self-normalizing, all classes survive the normalizer action.
+PQPrimarySectionLifts := function(e,h,cycles,kernels)
+  local m, presentation, top, slots, N, identity, zero, actions, inverse,
+        words, components, part, n, units, groups, k, choices, gens, section,
+        rows, smith, Q, products, equations, cocycles, subgroup, form, classes,
+        seen, i, x, y, g, lifts, r, vector, ell, a, identityN;
+  m := Length(cycles);
+  presentation := PQSmallPresentation(h);
+  top := List(presentation.generators,x->PQTopLift(e,x));
+  slots := Length(top);
+  N := slots*m;
+  identity := IdentityMat(m);
+  zero := NullMat(m,m);
+  actions := List(presentation.generators,x->Permuted(identity,x^-1));
+  inverse := List(actions,TransposedMat);
+  words := List(presentation.relators,w->PQAffineWordMatrix(w,actions,inverse,identity,zero));
+  identityN := IdentityMat(N);
+  components := [];
+  for part in Collected(FactorsInt(e)) do
+    n := part[1]^part[2];
+    units := (e/n)*PowerModInt(e/n,-1,n);
+    Add(components,rec(prime:=part[1],exponent:=part[2],modulus:=n,
+                       cycles:=List(cycles,x->x^units)));
+  od;
+  groups := [];
+  for k in kernels do
+    choices := [];
+    gens := GeneratorsOfGroup(k);
+    for section in components do
+      n := section.modulus;
+      ell := section.prime;
+      a := section.exponent;
+      rows := List(gens,x->List([0..m-1],j->(((j*e+1)^x-1) mod e) mod n));
+      smith := SmithNormalFormIntegerMatTransforms(Concatenation(rows,n*identity));
+      Q := smith.coltrans*DiagonalMat(List([1..m],j->n/smith.normal[j][j]));
+      if Size(h) mod ell<>0 or IsZero(Q mod n) then
+        Add(choices,[ListWithIdenticalEntries(slots,())]);
+        continue;
+      fi;
+      products := List(words,w->w*Q mod n);
+      equations := List([1..N],i->Concatenation(Concatenation(List(products,w->w[i])),
+        identityN[i]));
+      form := PQHowellForm(equations,ell,a,Length(equations[1])-N);
+      cocycles := List(form.rest,x->x{[Length(x)-N+1..Length(x)]});
+      subgroup := Concatenation(
+        List([1..m],i->Concatenation(List(actions,b->identity[i]-b[i]))),
+        Concatenation(List([1..slots],s->List(rows,x->Concatenation(
+          List([1..slots],function(t) if s=t then return x; fi; return 0*x; end))))));
+      form := PQHowellForm(subgroup,ell,a,N);
+      if not ForAll(form.rest,IsZero) then Error("PQPrimarySectionLifts: echelon form"); fi;
+      cocycles := Set(cocycles,x->PQHowellReduce(x,form,ell,a));
+      cocycles := Filtered(cocycles,x->not IsZero(x));
+      classes := [0*[1..N]];
+      seen := Set(classes);
+      i := 1;
+      while i<=Length(classes) do
+        for g in cocycles do
+          y := PQHowellReduce(classes[i]+g,form,ell,a);
+          if not y in seen then AddSet(seen,y); Add(classes,y); fi;
+        od;
+        i := i+1;
+      od;
+      lifts := [];
+      for vector in classes do
+        Add(lifts,List([1..slots],i->Product([1..m],j->
+          section.cycles[j]^vector[(i-1)*m+j])));
+      od;
+      Add(choices,lifts);
+    od;
+    for lifts in Cartesian(choices) do
+      r := Group(Concatenation(gens,List([1..slots],i->top[i]*Product(lifts,b->b[i]))));
+      SetSize(r,Size(k)*Size(h));
+      Add(groups,r);
+    od;
+  od;
+  return groups;
+end;

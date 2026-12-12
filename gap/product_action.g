@@ -91,7 +91,8 @@ PQMultiplierKernels := function(e,h,cycles,top)
   local m, kernels, part, p, a, primaryCycles, field, mats, module,
         cycle, liftedCycle, ring, identity, shift, x, polynomial, factor,
         cofactor, projector, coefficients, matrix, precision, square,
-        first, orbit, choices, primaryKernels, invariant;
+        first, orbit, choices, primaryKernels, invariant, modulus,
+        idempotents, count, valuation, bounds, g, i, j, tuples, orbits;
   m := Length(cycles);
   invariant := k -> ForAll(GeneratorsOfGroup(top),x ->
     ForAll(GeneratorsOfGroup(k),y -> y^x in k));
@@ -116,37 +117,68 @@ PQMultiplierKernels := function(e,h,cycles,top)
     else
       # An m-cycle makes the base the regular module of C_m. Each
       # irreducible factor of x^m-1 over GF(p) defines a direct summand
-      # over Z/(p^a), whose only C_m-invariant subgroups are its p^i multiples.
+      # R_i over Z/(p^a), whose only C_m-invariant subgroups are the
+      # p^(e_i) R_i. The sum of the p^(e_i) R_i is invariant under g if
+      # and only if e_j <= e_i+w_ij, where w_ij is the p-adic valuation
+      # of the block R_i -> R_j of g, and a if this block is zero.
       cycle := First(GeneratorsOfGroup(SylowSubgroup(h,m)),g -> not IsOne(g));
       liftedCycle := PQTopLift(e,cycle);
-      ring := ZmodnZ(p^a);
-      identity := IdentityMat(m,ring);
+      modulus := p^a;
+      identity := IdentityMat(m);
       shift := Permuted(identity,cycle^-1);
       x := Indeterminate(field);
       polynomial := x^m-One(field);
-      primaryKernels := [Group(One(cycles[1]))];
+      idempotents := [];
       for factor in Factors(polynomial) do
         cofactor := Quotient(polynomial,factor);
         projector := EuclideanRemainder(
           cofactor*GcdRepresentation(cofactor,factor)[1],polynomial);
         coefficients := CoefficientsOfUnivariatePolynomial(projector);
         matrix := Sum([1..Length(coefficients)],
-          i -> Int(coefficients[i])*shift^(i-1));
+          i -> Int(coefficients[i])*shift^(i-1)) mod modulus;
         # If E^2-E is divisible by p^k, replacing E by 3E^2-2E^3
         # makes the error divisible by p^(2k) and preserves its reduction.
         precision := 1;
         while precision < a do
-          square := matrix*matrix;
-          matrix := 3*square-2*square*matrix;
+          square := matrix*matrix mod modulus;
+          matrix := (3*square-2*square*matrix) mod modulus;
           precision := 2*precision;
         od;
-        first := Product([1..m],i -> primaryCycles[i]^Int(matrix[1][i]));
-        orbit := Orbit(Group(liftedCycle),first,OnPoints);
-        choices := List([0..a],i -> Group(List(orbit,g -> g^(p^i))));
-        primaryKernels := Concatenation(List(choices,k ->
-          List(primaryKernels,l -> ClosureGroup(l,k))));
+        Add(idempotents,matrix);
       od;
-      primaryKernels := Filtered(primaryKernels,invariant);
+      count := Length(idempotents);
+      valuation := function(mat)
+        local v, row, y;
+        v := a;
+        for row in mat do
+          for y in row do
+            if y<>0 then v := Minimum(v,PValuation(y,p)); fi;
+          od;
+        od;
+        return v;
+      end;
+      bounds := List([1..count],i->ListWithIdenticalEntries(count,a));
+      for g in GeneratorsOfGroup(h) do
+        if g in Group(cycle) then continue; fi;
+        matrix := Permuted(identity,g^-1);
+        for i in [1..count] do
+          square := idempotents[i]*matrix mod modulus;
+          for j in [1..count] do
+            bounds[i][j] := Minimum(bounds[i][j],
+              valuation(square*idempotents[j] mod modulus));
+          od;
+        od;
+      od;
+      tuples := [[]];
+      for j in [1..count] do
+        tuples := Concatenation(List(tuples,t -> List(Filtered([0..a],y ->
+          ForAll([1..j-1],i -> y<=t[i]+bounds[i][j] and t[i]<=y+bounds[j][i])),
+          y -> Concatenation(t,[y]))));
+      od;
+      orbits := List(idempotents,idem -> Orbit(Group(liftedCycle),
+        Product([1..m],i -> primaryCycles[i]^idem[1][i]),OnPoints));
+      primaryKernels := List(tuples,t -> Group(Concatenation([One(cycles[1])],
+        Concatenation(List([1..count],i -> List(orbits[i],y -> y^(p^t[i]))))))) ;
     fi;
     if Length(kernels) = 1 and IsTrivial(kernels[1]) then
       kernels := primaryKernels;
@@ -328,6 +360,15 @@ PQSectionData := function(e,h)
       result.normalizerOfSection := r->Group(Concatenation(GeneratorsOfGroup(r),[diagonal]));
     fi;
     return result;
+  fi;
+  if selfNormalizing and Gcd(e,m)=1 then
+    # The fixed points of an m-cycle on every quotient of the base by an
+    # invariant kernel come from the diagonal, as in the squarefree case.
+    out := ValueGlobal("PQPrimarySectionLifts")(e,h,cycles,List(orbits,o->o[1]));
+    diagonal := Product(cycles);
+    return rec(groups:=out,normalizer:=normalizer,
+               topMap:=ActionHomomorphism(normalizer,blocks,OnSets),
+               normalizerOfSection:=r->Group(Concatenation(GeneratorsOfGroup(r),[diagonal])));
   fi;
   out := [];
   for k in List(orbits,o->o[1]) do
