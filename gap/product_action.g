@@ -85,18 +85,26 @@ PQVectorGroup := function(basis,cycles)
     i->cycles[i]^Int(v[i]))));
 end;
 
-# Enumerate the kernels invariant under a prime-degree group H in C_e^m.
-# Its permutation action preserves the primary components of the base.
-PQMultiplierKernels := function(e,h,cycles,top)
-  local m, kernels, part, p, a, primaryCycles, field, mats, module,
-        cycle, liftedCycle, ring, identity, shift, x, polynomial, factor,
-        cofactor, projector, coefficients, matrix, precision, square,
-        first, orbit, choices, primaryKernels, invariant, modulus,
-        idempotents, count, valuation, bounds, g, i, j, tuples, orbits;
+# Enumerate the kernels invariant under a prime-degree group H in C_e^m,
+# one from each orbit of the lifted normalizer nh of H. The permutation
+# action of H preserves the primary components of the base. Each component
+# gives a list of invariant subgroups, by generators and order, and the
+# permutations of this list induced by the generators of nh. The orbits
+# are taken on tuples of indices, one for each prime, and the kernels are
+# formed only for the representatives. The result also gives the stabilizer
+# in nh of the i-th kernel.
+PQMultiplierKernels := function(e,h,cycles,top,nh)
+  local m, normalizerGens, components, part, p, a, primaryCycles, field,
+        mats, keys, key, groups, lifts, cycle, liftedCycle, identity, shift,
+        x, polynomial, factors, factor, cofactor, projector, coefficients,
+        matrix, precision, square, modulus, idempotents, count, valuation,
+        weights, bounds, image, tuples, vectors, degrees, g, i, j, y, n,
+        domain, perms, reps, invariant, build;
   m := Length(cycles);
+  normalizerGens := GeneratorsOfGroup(nh);
   invariant := k -> ForAll(GeneratorsOfGroup(top),x ->
     ForAll(GeneratorsOfGroup(k),y -> y^x in k));
-  kernels := [Group(One(cycles[1]))];
+  components := [];
   for part in Collected(FactorsInt(e)) do
     p := part[1];
     a := part[2];
@@ -105,22 +113,37 @@ PQMultiplierKernels := function(e,h,cycles,top)
     if a = 1 then
       mats := List(GeneratorsOfGroup(h),g ->
         Permuted(IdentityMat(m,field),g^-1));
-      module := GModuleByMats(mats,field);
-      primaryKernels := List(MTX.BasesSubmodules(module),
-        basis -> PQVectorGroup(basis,primaryCycles));
+      key := function(basis)
+        if IsEmpty(basis) then return []; fi;
+        return TriangulizedMat(List(basis,ShallowCopy));
+      end;
+      keys := Set(List(MTX.BasesSubmodules(GModuleByMats(mats,field)),key));
+      Add(components,rec(count:=Length(keys),
+        perms:=List(normalizerGens,n->PermList(List(keys,b->
+          Position(keys,key(List(b,v->Permuted(v,n))))))),
+        generators:=List(keys,b->List(b,v->Product([1..m],j->primaryCycles[j]^Int(v[j])))),
+        sizes:=List(keys,b->p^Length(b))));
     elif p = m then
       # The cycle action is no longer semisimple modulo p. Enumerate only
       # this primary component, which is C_9^3 in degree 57.
-      primaryKernels := Filtered(List(
+      groups := Filtered(List(
         ConjugacyClassesSubgroups(Group(primaryCycles)),Representative),
         invariant);
+      lifts := List(normalizerGens,n->PQTopLift(e,n));
+      Add(components,rec(count:=Length(groups),
+        perms:=List(lifts,n->PermList(List(groups,k->Position(groups,k^n)))),
+        generators:=List(groups,GeneratorsOfGroup),
+        sizes:=List(groups,Size)));
     else
       # An m-cycle makes the base the regular module of C_m. Each
       # irreducible factor of x^m-1 over GF(p) defines a direct summand
       # R_i over Z/(p^a), whose only C_m-invariant subgroups are the
-      # p^(e_i) R_i. The sum of the p^(e_i) R_i is invariant under g if
-      # and only if e_j <= e_i+w_ij, where w_ij is the p-adic valuation
-      # of the block R_i -> R_j of g, and a if this block is zero.
+      # p^(t_i) R_i. Let w_ij(g) be the p-adic valuation of the block
+      # E_i g E_j, and a if this block is zero. The image of the sum of
+      # the p^(t_i) R_i under g is the sum of the p^(t'_j) R_j with
+      # t'_j = min(a, t_i+w_ij(g)), since it is again invariant under
+      # the cycle when g normalizes H. Invariance means t' = t, that is
+      # t_j <= t_i+w_ij(g) for all i and j.
       cycle := First(GeneratorsOfGroup(SylowSubgroup(h,m)),g -> not IsOne(g));
       liftedCycle := PQTopLift(e,cycle);
       modulus := p^a;
@@ -128,8 +151,9 @@ PQMultiplierKernels := function(e,h,cycles,top)
       shift := Permuted(identity,cycle^-1);
       x := Indeterminate(field);
       polynomial := x^m-One(field);
+      factors := Factors(polynomial);
       idempotents := [];
-      for factor in Factors(polynomial) do
+      for factor in factors do
         cofactor := Quotient(polynomial,factor);
         projector := EuclideanRemainder(
           cofactor*GcdRepresentation(cofactor,factor)[1],polynomial);
@@ -157,17 +181,21 @@ PQMultiplierKernels := function(e,h,cycles,top)
         od;
         return v;
       end;
+      weights := function(g)
+        local matrix, w, i, j, left;
+        matrix := Permuted(identity,g^-1);
+        w := [];
+        for i in [1..count] do
+          left := idempotents[i]*matrix mod modulus;
+          w[i] := List([1..count],j->valuation(left*idempotents[j] mod modulus));
+        od;
+        return w;
+      end;
       bounds := List([1..count],i->ListWithIdenticalEntries(count,a));
       for g in GeneratorsOfGroup(h) do
         if g in Group(cycle) then continue; fi;
-        matrix := Permuted(identity,g^-1);
-        for i in [1..count] do
-          square := idempotents[i]*matrix mod modulus;
-          for j in [1..count] do
-            bounds[i][j] := Minimum(bounds[i][j],
-              valuation(square*idempotents[j] mod modulus));
-          od;
-        od;
+        y := weights(g);
+        bounds := List([1..count],i->List([1..count],j->Minimum(bounds[i][j],y[i][j])));
       od;
       tuples := [[]];
       for j in [1..count] do
@@ -175,19 +203,44 @@ PQMultiplierKernels := function(e,h,cycles,top)
           ForAll([1..j-1],i -> y<=t[i]+bounds[i][j] and t[i]<=y+bounds[j][i])),
           y -> Concatenation(t,[y]))));
       od;
-      orbits := List(idempotents,idem -> Orbit(Group(liftedCycle),
-        Product([1..m],i -> primaryCycles[i]^idem[1][i]),OnPoints));
-      primaryKernels := List(tuples,t -> Group(Concatenation([One(cycles[1])],
-        Concatenation(List([1..count],i -> List(orbits[i],y -> y^(p^t[i]))))))) ;
-    fi;
-    if Length(kernels) = 1 and IsTrivial(kernels[1]) then
-      kernels := primaryKernels;
-    else
-      kernels := Concatenation(List(primaryKernels,k ->
-        List(kernels,l -> ClosureGroup(l,k))));
+      tuples := Set(tuples);
+      image := function(t,w)
+        return List([1..count],j->Minimum(a,Minimum(List([1..count],i->t[i]+w[i][j]))));
+      end;
+      # R_i is free over Z/(p^a) with basis v_i, v_i c, ..., v_i c^(d_i-1),
+      # where v_i is the first row of E_i and d_i the degree of the factor.
+      degrees := List(factors,DegreeOfLaurentPolynomial);
+      vectors := List([1..count],i->List([0..degrees[i]-1],k->
+        Product([1..m],j->primaryCycles[j]^idempotents[i][1][j])^(liftedCycle^k)));
+      Add(components,rec(count:=Length(tuples),
+        perms:=List(List(normalizerGens,weights),w->PermList(List(tuples,t->
+          Position(tuples,image(t,w))))),
+        generators:=List(tuples,t->Concatenation(List(Filtered([1..count],j->t[j]<a),
+          j->List(vectors[j],v->v^(p^t[j]))))),
+        sizes:=List(tuples,t->Product([1..count],j->p^((a-t[j])*degrees[j])))));
     fi;
   od;
-  return kernels;
+  for n in components do
+    if ForAny(n.perms,IsBool) then Error("PQMultiplierKernels: normalizer action"); fi;
+  od;
+  domain := Cartesian(List(components,c->[1..c.count]));
+  perms := List([1..Length(normalizerGens)],i->PermList(List(domain,t->
+    Position(domain,List([1..Length(t)],j->t[j]^components[j].perms[i])))));
+  reps := List(Orbits(Group(Concatenation([()],perms)),[1..Length(domain)]),o->o[1]);
+  build := function(t)
+    local gens, k;
+    gens := Concatenation(List([1..Length(t)],j->components[j].generators[t[j]]));
+    if IsEmpty(gens) then
+      k := Group(One(cycles[1]));
+    else
+      k := Group(gens);
+    fi;
+    SetSize(k,Product([1..Length(t)],j->components[j].sizes[t[j]]));
+    SetIsAbelian(k,true);
+    return k;
+  end;
+  return rec(kernels:=List(reps,i->build(domain[i])),
+    stabilizer:=i->Stabilizer(nh,reps[i],normalizerGens,perms,OnPoints));
 end;
 
 # For these tops, averaging an m-cycle splits the multiplier base into the
@@ -278,12 +331,11 @@ PQSolvableTopSections := function(e,h,cycles,kernels)
 end;
 
 # Representatives for subgroups of C_e^m : H, up to conjugacy by
-# C_e^m : N_Sym(m)(H). The complement calculation avoids a presentation
-# enumeration of H and is especially useful when H is alternating or
-# symmetric.
+# C_e^m : N_Sym(m)(H). For alternating and symmetric tops the lifts come
+# from diagonal characters. Otherwise they are complement classes, taken
+# from first cohomology on the primary components of the base.
 PQSectionData := function(e,h)
-  local m, nh, b, t, nt, w, kernels, orbits, out, k, nk, ep,
-        a, u, cs, c, reps, cycles, normalizer, blocks, top, symmetric, standardTop,
+  local m, nh, t, nt, kernels, out, cycles, normalizer, blocks, top, symmetric, standardTop,
         result, selfNormalizing, diagonal, character, data, powers, normalizerTop;
   m := LargestMovedPoint(h);
   if e=1 then return rec(groups:=[h],topMap:=IdentityMapping(h)); fi;
@@ -331,25 +383,23 @@ PQSectionData := function(e,h)
     fi;
     return result;
   fi;
-  b := Group(cycles);
   t := Group(top);
   nt := Group(List(GeneratorsOfGroup(nh), x -> PQTopLift(e,x)));
-  w := Group(Concatenation(cycles,GeneratorsOfGroup(t)));
   normalizer := Group(Concatenation(cycles,GeneratorsOfGroup(nt)));
 
-  # The multiplier base centralizes every kernel. After its top orbit
-  # has been chosen, conjugacy of lifts is tested in the quotient by it.
-  kernels := PQMultiplierKernels(e,h,cycles,t);
-  orbits := OrbitsDomain(nt,kernels,OnPoints);
+  # The multiplier base centralizes every kernel, so the kernels are
+  # chosen up to the top normalizer.
+  data := PQMultiplierKernels(e,h,cycles,t,nh);
+  kernels := data.kernels;
   if Gcd(e,m)=1 and IsSolvableGroup(h) then
-    out := PQSolvableTopSections(e,h,cycles,List(orbits,o->o[1]));
+    out := PQSolvableTopSections(e,h,cycles,kernels);
     return rec(groups:=out,normalizer:=normalizer,
                topMap:=ActionHomomorphism(normalizer,blocks,OnSets));
   fi;
   selfNormalizing := Size(nh)=Size(h);
   if selfNormalizing and Product(Set(FactorsInt(e)))=e then
     # The field cohomology implementation is read after this file.
-    out := ValueGlobal("PQFieldSectionLifts")(e,h,cycles,List(orbits,o->o[1]));
+    out := ValueGlobal("PQFieldSectionLifts")(e,h,cycles,kernels);
     result := rec(groups:=out,normalizer:=normalizer,
                   topMap:=ActionHomomorphism(normalizer,blocks,OnSets));
     if Gcd(e,m)=1 then
@@ -364,29 +414,16 @@ PQSectionData := function(e,h)
   if selfNormalizing and Gcd(e,m)=1 then
     # The fixed points of an m-cycle on every quotient of the base by an
     # invariant kernel come from the diagonal, as in the squarefree case.
-    out := ValueGlobal("PQPrimarySectionLifts")(e,h,cycles,List(orbits,o->o[1]));
+    out := ValueGlobal("PQPrimarySectionLifts")(e,h,cycles,kernels,fail);
     diagonal := Product(cycles);
     return rec(groups:=out,normalizer:=normalizer,
                topMap:=ActionHomomorphism(normalizer,blocks,OnSets),
                normalizerOfSection:=r->Group(Concatenation(GeneratorsOfGroup(r),[diagonal])));
   fi;
-  out := [];
-  for k in List(orbits,o->o[1]) do
-    if Gcd(Size(h),Index(b,k))=1 then
-      Add(out,ClosureGroup(k,t));
-      continue;
-    fi;
-    nk := ClosureGroup(b,Stabilizer(nt,k,OnPoints));
-    ep := NaturalHomomorphismByNormalSubgroup(nk,k);
-    a := Image(ep,b);
-    u := Image(ep,w);
-    cs := ComplementClassesRepresentatives(u,a);
-    reps := [];
-    for c in cs do
-      if not ForAny(reps,r->IsConjugate(Image(ep),r,c)) then Add(reps,c); fi;
-    od;
-    Append(out,List(reps,c->PreImage(ep,c)));
-  od;
+  # In general, the stabilizer of the kernel in the top normalizer acts
+  # on the cohomology classes.
+  out := ValueGlobal("PQPrimarySectionLifts")(e,h,cycles,kernels,
+    List([1..Length(kernels)],data.stabilizer));
   return rec(groups:=out,normalizer:=normalizer,
              topMap:=ActionHomomorphism(normalizer,blocks,OnSets));
 end;

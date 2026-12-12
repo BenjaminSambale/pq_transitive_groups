@@ -147,12 +147,16 @@ instead solves for cocycles and coboundaries on each residue-field quotient
 and combines the lift vectors by the Chinese remainder theorem. Conjugation
 over the top acts by inner automorphisms, and the multiplier base acts by
 coboundaries, so the resulting cohomology classes give the lift orbits.
-If the exponent is prime to $m$ but not squarefree, the same equations are
-solved over $\mathbb Z/\ell^a$ on each $\ell$-primary component. The kernel
-$K$ enters through the Smith normal form of $K+\ell^a\mathbb Z^m$. The
-cocycles and the coboundaries are brought into echelon form in the sense of
-Howell, which gives a unique reduced representative of each class, and the
-classes are enumerated from these representatives.
+In all remaining cases the same equations are solved over
+$\mathbb Z/\ell^a$ on each $\ell$-primary component. The kernel $K$ enters
+through the Smith normal form of $K+\ell^a\mathbb Z^m$. The cocycles and
+the coboundaries are brought into echelon form in the sense of Howell,
+which gives a unique reduced representative of each class, and the classes
+are enumerated from these representatives. If the top is not
+self-normalizing, the stabilizer of $K$ in its normalizer acts on these
+classes: an element $n$ maps the cocycle $z$ to the cocycle whose value at
+$g$ is $z(ngn^{-1})$ permuted by $n$. The orbits are taken on tuples of
+classes over the primes.
 
 For larger inputs the primitive data must be installed. The multiplier-kernel
 step works on the $\ell$-primary components of the multiplier base, where
@@ -164,7 +168,12 @@ the idempotents $E_i$. The subgroups invariant under the cycle are the sums
 of the $\ell^{t_i}R_i$. Such a sum is invariant under a generator $g$ of $H$
 exactly when $t_j\le t_i+w_{ij}$ for all $i,j$, where $w_{ij}$ is the
 $\ell$-adic valuation of $E_igE_j$, or $a$ if this block is zero. The
-routine enumerates these tuples directly. For $\ell=m$ and $a>1$, it
+routine enumerates these tuples directly. An element $n$ of the normalizer
+of $H$ maps the tuple $t$ to $t'$ with
+$t'_j=\min(a,\min_i(t_i+w_{ij}(n)))$, since the image is again invariant
+under the cycle. The normalizer orbits are computed on these tuples, and
+on index tuples over the primes when $e$ has several prime divisors, so
+the kernels are formed only for the representatives. For $\ell=m$ and $a>1$, it
 enumerates the subgroup lattice of the primary component and retains its
 $H$-invariant members. This step may be expensive for larger primes.
 
@@ -184,7 +193,7 @@ $H$-invariant members. This step may be expensive for larger primes.
 
 ## Authors and license
 
-Copyright (C) 2026 Stefano Aivazidis and Benjamin Sambale.
+Copyright (C) 2026 Stefanos Aivazidis and Benjamin Sambale.
 
 This program is free software; you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the Free

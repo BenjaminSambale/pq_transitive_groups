@@ -387,23 +387,27 @@ PQSmallPresentation := function(h)
   local generators, iso;
   generators := SmallGeneratingSet(h);
   iso := IsomorphismFpGroupByGenerators(h,generators);
-  return rec(generators:=generators,
+  return rec(generators:=generators,map:=iso,
              relators:=List(RelatorsOfFpGroup(Image(iso)),LetterRepAssocWord));
 end;
 
-# Complement classes over a multiplier modulus e prime to the degree m of
-# a self-normalizing top. On the l-primary component, with n = l^a, the
-# Smith form of K + nZ^m gives an integer matrix Q such that x lies in
-# K + nZ^m exactly when x*Q = 0 mod n. The cocycles are the solutions mod n
-# of the relator equations composed with Q. The classes are taken modulo
-# the coboundaries and K in every generator slot, by closing the cocycle
-# generators under addition in reduced form. Since the top is
-# self-normalizing, all classes survive the normalizer action.
-PQPrimarySectionLifts := function(e,h,cycles,kernels)
+# Complement classes over an arbitrary multiplier modulus e. On the
+# l-primary component, with n = l^a, the Smith form of K + nZ^m gives an
+# integer matrix Q such that x lies in K + nZ^m exactly when x*Q = 0 mod n.
+# The cocycles are the solutions mod n of the relator equations composed
+# with Q. The classes are taken modulo the coboundaries and K in every
+# generator slot, by closing the cocycle generators under addition in
+# reduced form. The base acts by coboundaries. An element n of the
+# stabilizer of K in the top normalizer maps the cocycle z to the cocycle
+# whose value at g is z(n g n^-1) permuted by n. The orbits are taken on
+# tuples of classes, one for each prime. Pass fail for the stabilizers
+# when the top is self-normalizing, so that all classes survive.
+PQPrimarySectionLifts := function(e,h,cycles,kernels,stabilizers)
   local m, presentation, top, slots, N, identity, zero, actions, inverse,
-        words, components, part, n, units, groups, k, choices, gens, section,
-        rows, smith, Q, products, equations, cocycles, subgroup, form, classes,
-        seen, i, x, y, g, lifts, r, vector, ell, a, identityN;
+        words, components, part, n, units, groups, index, k, choices, gens,
+        section, rows, smith, Q, products, equations, cocycles, subgroup,
+        form, classes, seen, i, x, y, g, lifts, r, vector, ell, a, identityN,
+        actors, perms, matrices, permutation, domain, combined, reps, word;
   m := Length(cycles);
   presentation := PQSmallPresentation(h);
   top := List(presentation.generators,x->PQTopLift(e,x));
@@ -413,6 +417,8 @@ PQPrimarySectionLifts := function(e,h,cycles,kernels)
   zero := NullMat(m,m);
   actions := List(presentation.generators,x->Permuted(identity,x^-1));
   inverse := List(actions,TransposedMat);
+  word := x->PQAffineWordMatrix(LetterRepAssocWord(UnderlyingElement(
+    Image(presentation.map,x))),actions,inverse,identity,zero);
   words := List(presentation.relators,w->PQAffineWordMatrix(w,actions,inverse,identity,zero));
   identityN := IdentityMat(N);
   components := [];
@@ -423,8 +429,18 @@ PQPrimarySectionLifts := function(e,h,cycles,kernels)
                        cycles:=List(cycles,x->x^units)));
   od;
   groups := [];
-  for k in kernels do
+  for index in [1..Length(kernels)] do
+    k := kernels[index];
+    if stabilizers=fail then
+      actors := [];
+    else
+      actors := GeneratorsOfGroup(stabilizers[index]);
+    fi;
+    # For each actor, the matrices sending z to the image cocycle.
+    matrices := List(actors,x->List(presentation.generators,g->
+      word(x*g*x^-1)*Permuted(identity,x^-1)));
     choices := [];
+    perms := [];
     gens := GeneratorsOfGroup(k);
     for section in components do
       n := section.modulus;
@@ -435,6 +451,7 @@ PQPrimarySectionLifts := function(e,h,cycles,kernels)
       Q := smith.coltrans*DiagonalMat(List([1..m],j->n/smith.normal[j][j]));
       if Size(h) mod ell<>0 or IsZero(Q mod n) then
         Add(choices,[ListWithIdenticalEntries(slots,())]);
+        Add(perms,List(actors,x->()));
         continue;
       fi;
       products := List(words,w->w*Q mod n);
@@ -460,6 +477,12 @@ PQPrimarySectionLifts := function(e,h,cycles,kernels)
         od;
         i := i+1;
       od;
+      classes := seen;
+      Add(perms,List(matrices,mats->PermList(List(classes,z->Position(classes,
+        PQHowellReduce(Concatenation(List(mats,x->z*x)),form,ell,a))))));
+      if ForAny(perms[Length(perms)],IsBool) then
+        Error("PQPrimarySectionLifts: normalizer action");
+      fi;
       lifts := [];
       for vector in classes do
         Add(lifts,List([1..slots],i->Product([1..m],j->
@@ -467,7 +490,16 @@ PQPrimarySectionLifts := function(e,h,cycles,kernels)
       od;
       Add(choices,lifts);
     od;
-    for lifts in Cartesian(choices) do
+    domain := Cartesian(List(choices,c->[1..Length(c)]));
+    if IsEmpty(actors) then
+      reps := domain;
+    else
+      combined := List([1..Length(actors)],i->PermList(List(domain,t->
+        Position(domain,List([1..Length(t)],j->t[j]^perms[j][i])))));
+      reps := List(Orbits(Group(combined),[1..Length(domain)]),o->domain[o[1]]);
+    fi;
+    for permutation in reps do
+      lifts := List([1..Length(choices)],j->choices[j][permutation[j]]);
       r := Group(Concatenation(gens,List([1..slots],i->top[i]*Product(lifts,b->b[i]))));
       SetSize(r,Size(k)*Size(h));
       Add(groups,r);
