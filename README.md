@@ -37,6 +37,21 @@ there is one and these directories otherwise. The primitive groups of
 degree $p^2$ come from PrimGrp, so $p=q\ge 67$ needs the PrimGrp data for
 degrees 4096 to 8191, which is distributed separately.
 
+The current distinct-odd-prime constructor uses factor-exponent tuples to
+take orbits on invariant multiplier kernels before constructing the groups.
+It computes first cohomology on primary components, with cached vanishing
+tests, and uses the revised conjugacy criteria in Theorem 11 before forming
+permutation groups. In self-normalizing-top cases, CRT combines the component
+data; the same normalizer element acts on every component.
+
+In the recorded development run, the routine constructed all 37 odd prime
+products at most 200, including squares, returning 24,920 groups in 66.369
+GAP CPU seconds total. Degree 155 returned 3,518 groups in 12.973 seconds.
+Every returned group passed a transitivity check, and product-action counts
+matched Corollary 12 of the revised paper. The saved-list class comparison
+through degree 100 remains incomplete for degree 91, so these checks should not
+be read as an independent completeness proof for every degree.
+
 ## Construction and conjugacy for distinct odd primes
 
 If the group admits both block sizes, the block systems give a $p\times q$
@@ -80,10 +95,11 @@ conjugators between representatives.
 
 For a fixed pair of grid projections, the order $t$ of the common quotient
 determines both kernels. The remaining choices are identifications of the
-cyclic quotients of order $t$. The code takes orbits on the units modulo $t$
-under the automorphisms induced by the two projection normalizers. When
-the degree-$p$ projection maps isomorphically to the common quotient, its
-normalizer realizes all the automorphisms of $C_p$, so one graph suffices.
+cyclic quotients of order $t$. By Theorem 11, both projection normalizers act
+trivially on these quotients, so every unit modulo $t$ gives a distinct
+identification. When the degree-$p$ projection maps isomorphically to the
+common quotient, its normalizer realizes all the automorphisms of $C_p$, so
+one graph suffices.
 For a faithful action on the blocks, fix the top $H$ and the first block.
 Conjugacy of the coset actions then amounts to conjugacy of their point
 stabilizers under $N_{S_q}(H)_1$. The routine selects these subgroups before

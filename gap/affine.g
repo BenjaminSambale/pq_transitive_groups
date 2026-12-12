@@ -15,9 +15,17 @@ PQMultiplier := function(s)
   return PermList(List([0..s-1],x->((x*g) mod s)+1));
 end;
 
+# Every element of a multiplier section preserves the displayed e-block
+# partition. Its top permutation is therefore read directly from one point
+# in each block, without solving an action-homomorphism image problem.
+PQMonomialTop := function(r,e,m)
+  return PermList(List([1..m],i->
+    QuoInt((e*(i-1)+1)^r-1,e)+1));
+end;
+
 PQMonomialLift := function(r,topMap,s,m,e,alpha)
   local h, images, i, j, shift, a, dest;
-  h := Image(topMap,r);
+  h := PQMonomialTop(r,e,m);
   images := [];
   for i in [1..m] do
     j := i^h;
@@ -32,7 +40,7 @@ end;
 
 PQMonomialMatrix := function(r,topMap,e,m,s)
   local h, mat, i, j, shift, root;
-  h := Image(topMap,r);
+  h := PQMonomialTop(r,e,m);
   mat := NullMat(m,m,GF(s));
   if s = 2 then root := 1;
   else root := First([2..s-1],x->OrderMod(x,s)=s-1); fi;
@@ -134,7 +142,10 @@ end;
 PQFieldSectionLifts := function(e,h,cycles,kernels)
   local m, presentation, top, components, ell, field, units, mat, section,
         k, choices, gens, rows, coords, actions, cohom, zero, vectors,
-        lifts, i, v, r, groups;
+        lifts, i, v, r, groups, started, phase, cohomMs, groupMs, trace;
+  started:=Runtime();
+  cohomMs:=0; groupMs:=0;
+  trace:=IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose");
   m := Length(cycles);
   presentation := PQTopPresentation(h);
   top := List(presentation.generators,x->PQTopLift(e,x));
@@ -152,6 +163,7 @@ PQFieldSectionLifts := function(e,h,cycles,kernels)
     choices := [];
     gens := GeneratorsOfGroup(k);
     for section in components do
+      phase:=Runtime();
       field := section.field;
       if Size(h) mod section.prime<>0 then
         Add(choices,[ListWithIdenticalEntries(Length(top),())]);
@@ -173,14 +185,22 @@ PQFieldSectionLifts := function(e,h,cycles,kernels)
         Add(lifts,List([1..Length(top)],i->Product([1..Length(coords.free)],j->
           section.cycles[coords.free[j]]^Int(v[(i-1)*Length(coords.free)+j]))));
       od;
+      cohomMs:=cohomMs+Runtime()-phase;
       Add(choices,lifts);
     od;
     for lifts in Cartesian(choices) do
+      phase:=Runtime();
       r := Group(Concatenation(gens,List([1..Length(top)],i->top[i]*Product(lifts,a->a[i]))));
       SetSize(r,Size(k)*Size(h));
       Add(groups,r);
+      groupMs:=groupMs+Runtime()-phase;
     od;
   od;
+  if trace then
+    Print("PQTRACE field-lifts e ",e," m ",m," kernels ",Length(kernels),
+          " groups ",Length(groups)," cohom ",cohomMs," groups-ms ",groupMs,
+          " total ",Runtime()-started," ms\n");
+  fi;
   return groups;
 end;
 
@@ -257,7 +277,12 @@ end;
 PQAffineBlockGroups := function(s,m,h,sections)
   local e, topMap, alpha, cycles, out, r, field, normalizer, section,
         mons, module, mats, basisList, basis, t, g, splitOnly, presentation,
-        sectionMap, rGenerators, model, lifts, abelianOrder;
+        sectionMap, rGenerators, model, lifts, abelianOrder, scalarShift,
+        fullBasis, diagonalBasis, augmentationBasis, irreducibleAugmentation,
+        standardScalarTop, scalarBases, scalarSelected, scalarGroup, scalarKernel,
+        solvableData, powers, diag, lifted, scalarTrivial, trace, callStart,
+        phase, monomialMs, moduleMs, kernelMs, orbitMs, liftMs, outBefore,
+        basisCount, hLabel, kernelLabel;
   e := s-1;
   topMap := sections.topMap;
   alpha := PQMultiplier(s);
@@ -266,6 +291,16 @@ PQAffineBlockGroups := function(s,m,h,sections)
   out := [];
   presentation := fail;
   abelianOrder := fail;
+  irreducibleAugmentation := fail;
+  scalarBases := fail;
+  solvableData := fail;
+  diag:=ListWithIdenticalEntries(m,One(GF(s)));
+  fullBasis := IdentityMat(m,field);
+  scalarShift := function(x)
+    local shift;
+    shift := ((1^x-1) mod e);
+    return ForAll([2..m],i->((e*(i-1)+1)^x-1) mod e=shift);
+  end;
   section := rec(topMap:=topMap,matrix:=x->PQMonomialMatrix(x,topMap,e,m,s));
   section.normalizer := function()
     if normalizer=fail then
@@ -278,27 +313,126 @@ PQAffineBlockGroups := function(s,m,h,sections)
     return normalizer;
   end;
   for r in sections.groups do
+    trace:=IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose");
+    callStart:=Runtime();
+    phase:=Runtime();
     model := fail;
     normalizer := fail;
     mons := List(GeneratorsOfGroup(r),x->PQMonomialLift(x,topMap,s,m,e,alpha));
+    monomialMs:=Runtime()-phase;
+    moduleMs:=0; kernelMs:=0; orbitMs:=0; liftMs:=0;
     # If the multiplier kernel D is nontrivial, each coordinate has a
     # nontrivial D-character because the top is transitive. Averaging over
     # D kills the fixed space even modulo T, so H^1(R,V/T) is zero.
     splitOnly := Size(r)>Size(h) or Gcd(Size(r),s)=1;
-    mats := List(GeneratorsOfGroup(r),section.matrix);
-    module := GModuleByMats(mats,field);
-    # A line T gives a transversal system exactly when the lift splits
-    # modulo T up to conjugation by translations. A larger T cannot act
-    # faithfully on the points of a transversal system via each block.
-    basisList := Filtered(MTX.BasesSubmodules(module),b->Length(b)>0 and
-      (not splitOnly or Length(b)>1));
-    for basis in PQTranslationOrbitBases(basisList,section) do
+    # Large natural tops can have dozens of generators. A full monomial
+    # matrix for each one is unnecessary when the kernel-character test
+    # already forces the full translation space.
+    mats := fail;
+    scalarSelected := false;
+    standardScalarTop := s>2 and s<>m and m>=7 and
+      (Size(h)=Factorial(m) or 2*Size(h)=Factorial(m)) and
+      ForAll(GeneratorsOfGroup(r),scalarShift);
+    if ForAny(GeneratorsOfGroup(r),x->
+        IsOne(PQMonomialTop(x,e,m)) and not scalarShift(x)) then
+      # The multiplier kernel has distinct coordinate characters. The
+      # prime-degree top permutes them transitively, so V is its only
+      # nonzero invariant translation subspace.
+      basisList := [fullBasis];
+    elif s>2 and s<>m and m>=5 and
+         (Size(h)=Factorial(m) or 2*Size(h)=Factorial(m))
+         and ForAll(GeneratorsOfGroup(r),scalarShift) then
+      # A scalar twist of the natural A_m or S_m permutation module has
+      # just the diagonal, augmentation and full spaces when the
+      # augmentation is irreducible. Check irreducibility once per top.
+      if irreducibleAugmentation=fail then
+        irreducibleAugmentation := PQAugmentationIrreducible(h,m,s);
+      fi;
+      standardScalarTop := standardScalarTop and irreducibleAugmentation;
+      if irreducibleAugmentation then
+        diagonalBasis := [ListWithIdenticalEntries(m,One(field))];
+        augmentationBasis := List([1..m-1],i->fullBasis[i]-fullBasis[m]);
+        basisList := [diagonalBasis,augmentationBasis,fullBasis];
+        if splitOnly then basisList := [augmentationBasis,fullBasis]; fi;
+      else
+        mats := List(GeneratorsOfGroup(r),section.matrix);
+        module := GModuleByMats(mats,field);
+        basisList := Filtered(MTX.BasesSubmodules(module),b->Length(b)>0 and
+          (not splitOnly or Length(b)>1));
+      fi;
+    elif Gcd(e,m)=1 and ForAll(GeneratorsOfGroup(r),scalarShift) then
+      # A scalar twist has the same invariant subspaces as the natural
+      # permutation module. Coprimality excludes nonconstant scalar
+      # coboundaries and kills characters of the regular cycle; the top
+      # normalizer fixes the remaining scalar character.
+      if scalarBases=fail then
+        phase:=Runtime();
+        scalarGroup:=Normalizer(SymmetricGroup(m),h);
+        scalarKernel:=PQPrimeKernelTuples(s,h,cycles,scalarGroup);
+        kernelMs:=Runtime()-phase;
+        scalarBases:=List(scalarKernel,k->List(GeneratorsOfGroup(k),g->
+          List([1..m],i->((((i-1)*s+1)^g-1) mod s)*One(field))));
+        scalarBases:=List(scalarBases,function(b)
+          if IsEmpty(b) then return []; fi;
+          return BaseMat(b);
+        end);
+      fi;
+      basisList:=Filtered(scalarBases,b->Length(b)>0 and
+        (not splitOnly or Length(b)>1));
+      scalarSelected:=true;
+    else
+      mats := List(GeneratorsOfGroup(r),section.matrix);
+      module := GModuleByMats(mats,field);
+      # A line T gives a transversal system exactly when the lift splits
+      # modulo T up to conjugation by translations. A larger T cannot act
+      # faithfully on the points of a transversal system via each block.
+      basisList := Filtered(MTX.BasesSubmodules(module),b->Length(b)>0 and
+        (not splitOnly or Length(b)>1));
+    fi;
+    basisCount:=Length(basisList);
+    if not scalarSelected then
+      phase:=Runtime();
+      basisList:=PQTranslationOrbitBases(basisList,section);
+      orbitMs:=Runtime()-phase;
+    fi;
+    moduleMs:=Runtime()-callStart-monomialMs-kernelMs-orbitMs;
+    outBefore:=Length(out);
+    for basis in basisList do
+      phase:=Runtime();
       t := PQVectorGroup(basis,cycles);
-      if splitOnly or Length(basis)=m then
+      if standardScalarTop and not splitOnly and Length(basis)=1 then
+        # This split diagonal group has the other block system and was
+        # already selected in the product-action family. Shapiro gives
+        # H^1(H,F_s^m)=0: A_(m-1) is perfect, and the remaining quotient
+        # has order two, prime to s. Since s does not divide m, the
+        # diagonal and augmentation summands inherit this vanishing.
+        continue;
+      fi;
+      if splitOnly or Length(basis)=m or standardScalarTop then
         lifts := [Group(Concatenation(GeneratorsOfGroup(t),mons))];
+      elif scalarSelected and IsSolvableGroup(h) then
+        # H^1 of the quotient reduces to the cyclic complement acting on
+        # the fixed diagonal. The global scalars fuse all nonzero classes.
+        lifts:=[];
+        if Length(basis)>1 then
+          Add(lifts,Group(Concatenation(GeneratorsOfGroup(t),mons)));
+        fi;
+        scalarTrivial:=ForAll(GeneratorsOfGroup(r),x->((1^x-1) mod e)=0);
+        if scalarTrivial and Size(h) mod s=0 and
+           RankMat(Concatenation(basis,[diag]))>Length(basis) then
+          if solvableData=fail then
+            solvableData:=PQPrimeSocleQuotient(h);
+            powers:=List([0..solvableData.degree-1],i->solvableData.generator^i);
+          fi;
+          lifted:=List([1..Length(mons)],i->mons[i]*Product(cycles)^
+            (Position(powers,Image(solvableData.quotientMap,
+              PQMonomialTop(GeneratorsOfGroup(r)[i],e,m)))-1));
+          Add(lifts,Group(Concatenation(GeneratorsOfGroup(t),lifted)));
+        fi;
       else
         # Here R maps isomorphically to H. On a trivial one-dimensional
         # quotient the cohomology is Hom(H_ab,C_s).
+        if mats=fail then mats := List(GeneratorsOfGroup(r),section.matrix); fi;
         if abelianOrder=fail then abelianOrder := Product(AbelianInvariants(h)); fi;
         if Gcd(abelianOrder,s)=1 and PQTrivialQuotientAction(basis,mats,s) then
           g := Group(Concatenation(GeneratorsOfGroup(t),mons));
@@ -320,190 +454,17 @@ PQAffineBlockGroups := function(s,m,h,sections)
         SetSize(g,s^Length(basis)*Size(r));
         Add(out,g);
       od;
+      liftMs:=liftMs+Runtime()-phase;
     od;
+    if trace then
+      if Size(h)<1000000000000 then hLabel:=String(Size(h));
+      else hLabel:="large"; fi;
+      if Size(r)=Size(h) then kernelLabel:="1"; else kernelLabel:=">1"; fi;
+      Print("PQAF ",s,"x",m," H",hLabel," D",kernelLabel,
+            " B",basisCount," G",Length(out)-outBefore," k",kernelMs,
+            " m",moduleMs," o",orbitMs," l",liftMs," t",Runtime()-callStart,
+            " ms\n");
+    fi;
   od;
   return out;
-end;
-# Row echelon form over Z/p^a in the first width columns, in the sense of
-# Howell: whenever a pivot p^v is chosen, the row times p^(a-v) is put back
-# into the pool. Then every element of the span that vanishes before a
-# column is a combination of the pivot rows from that column on, and the
-# rows left over span the elements that vanish in all width columns.
-PQHowellForm := function(rows,p,a,width)
-  local n, pool, pivots, col, best, bestValuation, i, x, v, r, extra;
-  n := p^a;
-  pool := Filtered(List(rows,r->r mod n),r->not IsZero(r));
-  pivots := [];
-  for col in [1..width] do
-    best := 0;
-    bestValuation := a;
-    for i in [1..Length(pool)] do
-      x := pool[i][col];
-      if x<>0 then
-        v := PValuation(x,p);
-        if v<bestValuation then
-          best := i;
-          bestValuation := v;
-          if v=0 then break; fi;
-        fi;
-      fi;
-    od;
-    if best=0 then continue; fi;
-    r := pool[best];
-    Remove(pool,best);
-    r := r*((p^bestValuation/r[col]) mod n) mod n;
-    for i in [1..Length(pool)] do
-      x := pool[i][col];
-      if x<>0 then pool[i] := (pool[i]-(x/p^bestValuation)*r) mod n; fi;
-    od;
-    Add(pivots,rec(column:=col,valuation:=bestValuation,row:=r));
-    extra := p^(a-bestValuation)*r mod n;
-    if not IsZero(extra) then Add(pool,extra); fi;
-    pool := Filtered(pool,r->not IsZero(r));
-  od;
-  return rec(pivots:=pivots,rest:=pool);
-end;
-
-# The unique representative of x modulo the span of a Howell form with
-# every pivot entry reduced below p^v.
-PQHowellReduce := function(x,form,p,a)
-  local n, pivot, y, q;
-  n := p^a;
-  x := x mod n;
-  for pivot in form.pivots do
-    y := x[pivot.column];
-    if y>=p^pivot.valuation then
-      q := QuoInt(y,p^pivot.valuation);
-      x := (x-q*pivot.row) mod n;
-    fi;
-  od;
-  return x;
-end;
-
-# A presentation on a small generating set. The size of the cocycle
-# equations grows with the square of the number of generators, and only
-# linearly with the number and length of the relators.
-PQSmallPresentation := function(h)
-  local generators, iso;
-  generators := SmallGeneratingSet(h);
-  iso := IsomorphismFpGroupByGenerators(h,generators);
-  return rec(generators:=generators,map:=iso,
-             relators:=List(RelatorsOfFpGroup(Image(iso)),LetterRepAssocWord));
-end;
-
-# Complement classes over an arbitrary multiplier modulus e. On the
-# l-primary component, with n = l^a, the Smith form of K + nZ^m gives an
-# integer matrix Q such that x lies in K + nZ^m exactly when x*Q = 0 mod n.
-# The cocycles are the solutions mod n of the relator equations composed
-# with Q. The classes are taken modulo the coboundaries and K in every
-# generator slot, by closing the cocycle generators under addition in
-# reduced form. The base acts by coboundaries. An element n of the
-# stabilizer of K in the top normalizer maps the cocycle z to the cocycle
-# whose value at g is z(n g n^-1) permuted by n. The orbits are taken on
-# tuples of classes, one for each prime. Pass fail for the stabilizers
-# when the top is self-normalizing, so that all classes survive.
-PQPrimarySectionLifts := function(e,h,cycles,kernels,stabilizers)
-  local m, presentation, top, slots, N, identity, zero, actions, inverse,
-        words, components, part, n, units, groups, index, k, choices, gens,
-        section, rows, smith, Q, products, equations, cocycles, subgroup,
-        form, classes, seen, i, x, y, g, lifts, r, vector, ell, a, identityN,
-        actors, perms, matrices, permutation, domain, combined, reps, word;
-  m := Length(cycles);
-  presentation := PQSmallPresentation(h);
-  top := List(presentation.generators,x->PQTopLift(e,x));
-  slots := Length(top);
-  N := slots*m;
-  identity := IdentityMat(m);
-  zero := NullMat(m,m);
-  actions := List(presentation.generators,x->Permuted(identity,x^-1));
-  inverse := List(actions,TransposedMat);
-  word := x->PQAffineWordMatrix(LetterRepAssocWord(UnderlyingElement(
-    Image(presentation.map,x))),actions,inverse,identity,zero);
-  words := List(presentation.relators,w->PQAffineWordMatrix(w,actions,inverse,identity,zero));
-  identityN := IdentityMat(N);
-  components := [];
-  for part in Collected(FactorsInt(e)) do
-    n := part[1]^part[2];
-    units := (e/n)*PowerModInt(e/n,-1,n);
-    Add(components,rec(prime:=part[1],exponent:=part[2],modulus:=n,
-                       cycles:=List(cycles,x->x^units)));
-  od;
-  groups := [];
-  for index in [1..Length(kernels)] do
-    k := kernels[index];
-    if stabilizers=fail then
-      actors := [];
-    else
-      actors := GeneratorsOfGroup(stabilizers[index]);
-    fi;
-    # For each actor, the matrices sending z to the image cocycle.
-    matrices := List(actors,x->List(presentation.generators,g->
-      word(x*g*x^-1)*Permuted(identity,x^-1)));
-    choices := [];
-    perms := [];
-    gens := GeneratorsOfGroup(k);
-    for section in components do
-      n := section.modulus;
-      ell := section.prime;
-      a := section.exponent;
-      rows := List(gens,x->List([0..m-1],j->(((j*e+1)^x-1) mod e) mod n));
-      smith := SmithNormalFormIntegerMatTransforms(Concatenation(rows,n*identity));
-      Q := smith.coltrans*DiagonalMat(List([1..m],j->n/smith.normal[j][j]));
-      if Size(h) mod ell<>0 or IsZero(Q mod n) then
-        Add(choices,[ListWithIdenticalEntries(slots,())]);
-        Add(perms,List(actors,x->()));
-        continue;
-      fi;
-      products := List(words,w->w*Q mod n);
-      equations := List([1..N],i->Concatenation(Concatenation(List(products,w->w[i])),
-        identityN[i]));
-      form := PQHowellForm(equations,ell,a,Length(equations[1])-N);
-      cocycles := List(form.rest,x->x{[Length(x)-N+1..Length(x)]});
-      subgroup := Concatenation(
-        List([1..m],i->Concatenation(List(actions,b->identity[i]-b[i]))),
-        Concatenation(List([1..slots],s->List(rows,x->Concatenation(
-          List([1..slots],function(t) if s=t then return x; fi; return 0*x; end))))));
-      form := PQHowellForm(subgroup,ell,a,N);
-      if not ForAll(form.rest,IsZero) then Error("PQPrimarySectionLifts: echelon form"); fi;
-      cocycles := Set(cocycles,x->PQHowellReduce(x,form,ell,a));
-      cocycles := Filtered(cocycles,x->not IsZero(x));
-      classes := [0*[1..N]];
-      seen := Set(classes);
-      i := 1;
-      while i<=Length(classes) do
-        for g in cocycles do
-          y := PQHowellReduce(classes[i]+g,form,ell,a);
-          if not y in seen then AddSet(seen,y); Add(classes,y); fi;
-        od;
-        i := i+1;
-      od;
-      classes := seen;
-      Add(perms,List(matrices,mats->PermList(List(classes,z->Position(classes,
-        PQHowellReduce(Concatenation(List(mats,x->z*x)),form,ell,a))))));
-      if ForAny(perms[Length(perms)],IsBool) then
-        Error("PQPrimarySectionLifts: normalizer action");
-      fi;
-      lifts := [];
-      for vector in classes do
-        Add(lifts,List([1..slots],i->Product([1..m],j->
-          section.cycles[j]^vector[(i-1)*m+j])));
-      od;
-      Add(choices,lifts);
-    od;
-    domain := Cartesian(List(choices,c->[1..Length(c)]));
-    if IsEmpty(actors) then
-      reps := domain;
-    else
-      combined := List([1..Length(actors)],i->PermList(List(domain,t->
-        Position(domain,List([1..Length(t)],j->t[j]^perms[j][i])))));
-      reps := List(Orbits(Group(combined),[1..Length(domain)]),o->domain[o[1]]);
-    fi;
-    for permutation in reps do
-      lifts := List([1..Length(choices)],j->choices[j][permutation[j]]);
-      r := Group(Concatenation(gens,List([1..slots],i->top[i]*Product(lifts,b->b[i]))));
-      SetSize(r,Size(k)*Size(h));
-      Add(groups,r);
-    od;
-  od;
-  return groups;
 end;

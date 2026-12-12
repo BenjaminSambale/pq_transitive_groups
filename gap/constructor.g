@@ -67,42 +67,112 @@ PQGroupIndex := function(total,groupAt)
   end);
 end;
 
+# Theorem 8(J1): discard the product-action subgroups before constructing coset actions.
 PQTrivialKernelGroups := function(p,q)
-  local groups, h, k, subgroups, normalizer, representatives, u, g;
-  groups := [];
+  local groups,h,k,subgroups,normalizer,reps,u,g,terminal,ep,data,excluded,
+        aut, s, candidates, hindex, trace, phase, selectMs, subgroupMs,
+        quotientMs, orbitMs, actionMs, rawCount, repCount, primeDegreeOrders;
+  groups:=[];
+  primeDegreeOrders:=Set(List(PQPrimeDegreeGroups(p),Size));
+  hindex:=0;
   for h in PQPrimeDegreeGroups(q) do
-    # For q >= 7, A_(q-1) is simple and has order greater than p!.
-    # An index-p action of either natural point stabilizer would kill it.
-    if q>=7 and 2*Size(h)>=Factorial(q) then continue; fi;
-    k := Stabilizer(h,1);
-    if Size(k) mod p<>0 then continue; fi;
-    subgroups := Filtered(LowIndexSubgroups(k,p),u->Index(k,u)=p and IsTrivial(Core(h,u)));
-    representatives := subgroups;
-    if Length(subgroups)>1 then
-      # On aligning the block systems and the first block, a conjugator
-      # induces an element of this normalizer's point stabilizer.
-      normalizer := Stabilizer(Normalizer(SymmetricGroup(q),h),1);
-      representatives := [];
+    hindex:=hindex+1;
+    trace:=IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose");
+    phase:=Runtime();
+    if q>=7 and 2*Size(h)>=Factorial(q) then
+      if trace then Print("PQTRACE trivial-skip ",p," ",q," ",hindex,
+                          " order-bound ",Runtime()-phase," ms\n"); fi;
+      continue;
+    fi;
+    selectMs:=0; subgroupMs:=0; quotientMs:=0; orbitMs:=0; actionMs:=0;
+    phase:=Runtime();
+    k:=Stabilizer(h,1);
+    selectMs:=selectMs+Runtime()-phase;
+    if Size(k) mod p<>0 then
+      if trace then Print("PQTRACE trivial-skip ",p," ",q," ",hindex,
+                          " stabilizer-order ",selectMs," ms\n"); fi;
+      continue;
+    fi;
+    # If K is simple, any index-p subgroup gives a faithful transitive
+    # action of K in prime degree p. Such an action is primitive, so its
+    # order must occur in the official degree-p primitive list.
+    phase:=Runtime();
+    if IsSimpleGroup(k) and not Size(k) in primeDegreeOrders then
+      if trace then Print("PQTRACE trivial-skip ",p," ",q," ",hindex,
+                          " simple-order ",Runtime()-phase," ms\n"); fi;
+      continue;
+    fi;
+    phase:=Runtime();
+    terminal:=TrivialSubgroup(k);
+    if p=3 then
+      # Any homomorphism to the solvable group S3 kills the perfect residual.
+      terminal:=Last(DerivedSeries(k));
+    elif Size(k)>Factorial(p) then
+      s:=Socle(k);
+      if Size(s)>Factorial(p) and IsSimpleGroup(s) then terminal:=s; fi;
+    fi;
+    if Size(terminal)>1 then
+      ep:=NaturalHomomorphismByNormalSubgroup(k,terminal);
+      if Size(Image(ep)) mod p<>0 then continue; fi;
+      subgroups:=List(Filtered(LowIndexSubgroups(Image(ep),p),
+        u->Index(Image(ep),u)=p),u->PreImage(ep,u));
+    else
+      subgroups:=Filtered(LowIndexSubgroups(k,p),u->Index(k,u)=p);
+    fi;
+    subgroupMs:=Runtime()-phase;
+    rawCount:=Length(subgroups);
+    if not IsEmpty(subgroups) then
+      phase:=Runtime();
+      data:=PQPrimeSocleQuotient(h);
+      if data.degree mod p=0 then
+        excluded:=Intersection(k,Group(Concatenation(GeneratorsOfGroup(data.socle),
+          [data.lift^p])));
+        subgroups:=Filtered(subgroups,u->u<>excluded);
+      fi;
+      quotientMs:=Runtime()-phase;
+    fi;
+    phase:=Runtime();
+    reps:=[];
+    if [p,q] in [[3,7],[5,11]] and Length(subgroups)>1 then
+      # The only possible nonunique p-systems in J1 are the simple exceptions.
+      # Use the full automorphism group, as in Theorem 11.
+      aut:=AutomorphismGroup(h);
       for u in subgroups do
-        if not ForAny(representatives,v->IsConjugate(normalizer,v,u)) then
-          Add(representatives,u);
+        if not ForAny(reps,v->ForAny(Orbit(aut,v,OnPoints),w->IsConjugate(h,w,u))) then
+          Add(reps,u);
         fi;
       od;
+    elif Length(subgroups)>1 then
+      normalizer:=Stabilizer(Normalizer(SymmetricGroup(q),h),1);
+      for u in subgroups do
+        if not ForAny(reps,v->IsConjugate(normalizer,v,u)) then Add(reps,u); fi;
+      od;
+    else
+      reps:=subgroups;
     fi;
-    for u in representatives do
-      g := Action(h,RightCosets(h,u),OnRight);
-      # Core-freeness makes the coset action faithful, hence |G|=|h|.
+    orbitMs:=Runtime()-phase;
+    repCount:=Length(reps);
+    phase:=Runtime();
+    for u in reps do
+      if not IsTrivial(Core(h,u)) then Error("unexpected nonfaithful coset action"); fi;
+      g:=Action(h,RightCosets(h,u),OnRight);
       SetSize(g,Size(h));
-      if ForAny(AllBlocks(g),b->Length(b)=q) then continue; fi;
       Add(groups,g);
     od;
+    actionMs:=Runtime()-phase;
+    if trace then
+      Print("PQTRACE trivial ",p," ",q," i ",hindex,
+            " select ",selectMs," subgroup ",subgroupMs,
+            " quotient ",quotientMs," orbit ",orbitMs," action ",actionMs,
+            " raw ",rawCount," reps ",repCount," ms\n");
+    fi;
   od;
   return groups;
 end;
 
 PQConstructFamilyCandidates := function(p,q)
   local n, groups, h, s, m, localData, simpleSocles, sections, e,
-        prim, pair, start, newgroups;
+        prim, pair, start, newgroups, topIndex, sectionStart;
   pair := PQPrimePair(p,q);
   p := pair[1]; q := pair[2];
   if p=q then return PQSquareGroups(p,rec(),false); fi;
@@ -127,10 +197,15 @@ PQConstructFamilyCandidates := function(p,q)
     s := pair[1];
     m := pair[2];
     simpleSocles := List(PQNonabelianLocalSocles(s),l->PQSimpleSocleData(s,m,l));
+    topIndex:=0;
     for h in PQPrimeDegreeGroups(m) do
+      topIndex:=topIndex+1;
       start := Runtime();
       sections := [];
+      sectionStart:=Runtime();
       sections[s-1] := PQSectionData(s-1,h);
+      PQProgress(Concatenation("section data ",String(s)," x ",String(m),
+          " top ",String(topIndex)," e ",String(s-1)),sectionStart);
       newgroups := PQAffineBlockGroups(s,m,h,sections[s-1]);
       Append(groups,newgroups);
       PQProgress(Concatenation("affine blocks ",String(s)," x ",String(m),
@@ -139,7 +214,12 @@ PQConstructFamilyCandidates := function(p,q)
       for localData in simpleSocles do
         start := Runtime();
         e := localData.exponent;
-        if not IsBound(sections[e]) then sections[e] := PQSectionData(e,h); fi;
+        if not IsBound(sections[e]) then
+          sectionStart:=Runtime();
+          sections[e] := PQSectionData(e,h);
+          PQProgress(Concatenation("section data ",String(s)," x ",String(m),
+              " top ",String(topIndex)," e ",String(e)),sectionStart);
+        fi;
         newgroups := PQSimpleBlockGroups(s,m,localData,sections[e]);
         Append(groups,newgroups);
         PQProgress(Concatenation("simple blocks ",String(s)," x ",
