@@ -147,13 +147,26 @@ instead solves for cocycles and coboundaries on each residue-field quotient
 and combines the lift vectors by the Chinese remainder theorem. Conjugation
 over the top acts by inner automorphisms, and the multiplier base acts by
 coboundaries, so the resulting cohomology classes give the lift orbits.
+If the exponent is prime to $m$ but not squarefree, the same equations are
+solved over $\mathbb Z/\ell^a$ on each $\ell$-primary component. The kernel
+$K$ enters through the Smith normal form of $K+\ell^a\mathbb Z^m$. The
+cocycles and the coboundaries are brought into echelon form in the sense of
+Howell, which gives a unique reduced representative of each class, and the
+classes are enumerated from these representatives.
 
 For larger inputs the primitive data must be installed. The multiplier-kernel
-step uses primary components and factors of $x^m-1$ where the coefficient
-characteristic is prime to $m$. If the exponent of the multiplier base is
-divisible by $m^2$, it enumerates the subgroup lattice of the corresponding
-primary component and retains its $H$-invariant members. This step may be
-expensive for larger primes.
+step works on the $\ell$-primary components of the multiplier base, where
+$\ell^a$ exactly divides $e$. For $a=1$ it takes the submodules from the
+MeatAxe. For $a>1$ and $\ell\neq m$, the $m$-cycle splits
+$(\mathbb Z/\ell^a)^m$ into Galois ring summands $R_i$, one for each
+irreducible factor of $x^m-1$ over $\mathbb F_\ell$, via Hensel lifts of
+the idempotents $E_i$. The subgroups invariant under the cycle are the sums
+of the $\ell^{t_i}R_i$. Such a sum is invariant under a generator $g$ of $H$
+exactly when $t_j\le t_i+w_{ij}$ for all $i,j$, where $w_{ij}$ is the
+$\ell$-adic valuation of $E_igE_j$, or $a$ if this block is zero. The
+routine enumerates these tuples directly. For $\ell=m$ and $a>1$, it
+enumerates the subgroup lattice of the primary component and retains its
+$H$-invariant members. This step may be expensive for larger primes.
 
 ## Files
 
@@ -168,3 +181,12 @@ expensive for larger primes.
   permutations between representatives.
 - `gap/constructor.g` assembles the classification families and defines the
   public entry points.
+
+## Authors and license
+
+Copyright (C) 2026 Stefano Aivazidis and Benjamin Sambale.
+
+This program is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation; either version 2 of the License, or (at your option)
+any later version. See `LICENSE` for the full text.
