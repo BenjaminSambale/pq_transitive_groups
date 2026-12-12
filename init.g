@@ -1,6 +1,6 @@
 if LoadPackage("primgrp")<>true then Error("PrimGrp is required"); fi;
 if IsExistingFile("pq_transitive_groups/gap/product_action.g") then
-  PQWorkspaceDirectory := DirectoryCurrent();;
+  PQRepositoryDirectory := Directory(Filename(DirectoryCurrent(), "pq_transitive_groups"));;
   Read("pq_transitive_groups/gap/product_action.g");;
   Read("pq_transitive_groups/gap/affine.g");;
   Read("pq_transitive_groups/gap/simple.g");;
@@ -8,7 +8,7 @@ if IsExistingFile("pq_transitive_groups/gap/product_action.g") then
   Read("pq_transitive_groups/gap/conjugacy.g");;
   Read("pq_transitive_groups/gap/constructor.g");;
 else
-  PQWorkspaceDirectory := Directory(Filename(DirectoryCurrent(), ".."));;
+  PQRepositoryDirectory := DirectoryCurrent();;
   Read("gap/product_action.g");;
   Read("gap/affine.g");;
   Read("gap/simple.g");;

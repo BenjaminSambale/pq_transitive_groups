@@ -31,10 +31,11 @@ of degree $pq$ and the prime-degree inputs. TransGrp is not used. For distinct
 odd primes the construction follows the classification in B. Sambale,
 *Transitive permutation groups of degree pq: a structure theorem*.
 
-The cases $p=2$ and $p=q$ are passed to the separate GAP packages TwoP and
-PSquare, which are not part of this repository. The constructor loads them if
-they are installed or found at `twop_package/pkg/twop` and
-`psquare_package/pkg/psquare` beside `pq_transitive_groups`.
+The cases $p=2$ and $p=q$ are passed to the GAP packages TwoP and PSquare in
+`pkg/twop` and `pkg/psquare`. The constructor loads an installed copy if
+there is one and these directories otherwise. The primitive groups of
+degree $p^2$ come from PrimGrp, so $p=q\ge 67$ needs the PrimGrp data for
+degrees 4096 to 8191, which is distributed separately.
 
 ## Construction and conjugacy for distinct odd primes
 
@@ -190,6 +191,7 @@ $H$-invariant members. This step may be expensive for larger primes.
   permutations between representatives.
 - `gap/constructor.g` assembles the classification families and defines the
   public entry points.
+- `pkg/twop` and `pkg/psquare` are the packages for degrees $2p$ and $p^2$.
 
 ## Authors and license
 

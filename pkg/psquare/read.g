@@ -1,0 +1,11 @@
+ReadPackage("PSquare","data/theory_small.g");
+ReadPackage("PSquare","gap/prime_actions.g");
+ReadPackage("PSquare","gap/cyclic_codes.g");
+ReadPackage("PSquare","gap/quotients.g");
+ReadPackage("PSquare","gap/primitive.g");
+ReadPackage("PSquare","gap/compact_kernels.g");
+ReadPackage("PSquare","gap/compact_lifts.g");
+ReadPackage("PSquare","gap/compact.g");
+ReadPackage("PSquare","gap/construct.g");
+ReadPackage("PSquare","gap/indexed.g");
+ReadPackage("PSquare","gap/pargap.g");

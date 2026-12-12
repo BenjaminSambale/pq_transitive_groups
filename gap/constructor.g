@@ -21,7 +21,7 @@ PQRequireSerialPackage := function(name,entry,relativePath)
   local path;
   if IsBoundGlobal(entry) then return; fi;
   if IsEmpty(PackageInfo(name)) then
-    path := Filename(PQWorkspaceDirectory,relativePath);
+    path := Filename(PQRepositoryDirectory,relativePath);
     if IsExistingFile(Concatenation(path,"/PackageInfo.g")) then
       SetPackagePath(name,path);
     fi;
@@ -43,7 +43,7 @@ PQSerialOptions := function(opts)
 end;
 
 PQTwoPGroups := function(q,opts)
-  PQRequireSerialPackage("TwoP","TwoPTransitiveGroups","twop_package/pkg/twop");
+  PQRequireSerialPackage("TwoP","TwoPTransitiveGroups","pkg/twop");
   return ValueGlobal("TwoPTransitiveGroups")(q,PQSerialOptions(opts));
 end;
 
@@ -51,12 +51,12 @@ PQSquareGroups := function(p,opts,indexed)
   local result;
   opts := PQSerialOptions(opts);
   if indexed then
-    PQRequireSerialPackage("PSquare","PrimeSquareTransitiveGroupIndex","psquare_package/pkg/psquare");
+    PQRequireSerialPackage("PSquare","PrimeSquareTransitiveGroupIndex","pkg/psquare");
     result := ValueGlobal("PrimeSquareTransitiveGroupIndex")(p,opts);
     if not result.complete then Error("Prime-square index declined: ",result.reason); fi;
     return result;
   fi;
-  PQRequireSerialPackage("PSquare","PrimeSquareTransitiveGroups","psquare_package/pkg/psquare");
+  PQRequireSerialPackage("PSquare","PrimeSquareTransitiveGroups","pkg/psquare");
   return ValueGlobal("PrimeSquareTransitiveGroups")(p,opts);
 end;
 
