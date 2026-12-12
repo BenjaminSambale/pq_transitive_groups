@@ -50,7 +50,8 @@ GAP CPU seconds total. Degree 155 returned 3,518 groups in 12.973 seconds.
 Every returned group passed a transitivity check, and product-action counts
 matched Corollary 12 of the revised paper. The saved-list class comparison
 through degree 100 remains incomplete for degree 91, so these checks should not
-be read as an independent completeness proof for every degree.
+be read as an independent completeness proof for every degree. These figures
+are from the development checkout; they have not been rerun on this branch.
 
 ## Construction and conjugacy for distinct odd primes
 
