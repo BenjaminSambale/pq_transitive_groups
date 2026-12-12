@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Explicit pair-block groups of degree 2p. Coordinates are adjacent pairs.
 # E is the binary vector space on p coordinates; C is its constant line.
-# See research/AFFINE_PAIR_PROOF.txt and THEORETICAL_CLASSIFICATION.txt.
 
 BindGlobal("TwoPTheoryPairLift",function(p,h,v)
  local images,x,y,b;

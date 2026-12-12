@@ -12,13 +12,12 @@ SetPackageInfo(rec(
  README_URL := "https://twop.invalid/PACKAGE_README.txt",
  ArchiveURL := "https://twop.invalid/twop",
  ArchiveFormats := "",
- AbstractHTML := "Construct actual permutation groups of degree twice a prime from the theoretical classification. Includes independent tests and separate Hulpke and ParGAP comparisons.",
+ AbstractHTML := "Construct the transitive permutation groups of degree twice a prime from the classification.",
  PackageDoc := [],
  Dependencies := rec(
   GAP := ">= 4.16",
   NeededOtherPackages := [],
-  SuggestedOtherPackages := [["primgrp", ">= 4.0"], ["digraphs", ">= 1.15"],
-   ["json", ">= 2.4"], ["io", ">= 4.8"]],
+  SuggestedOtherPackages := [["primgrp", ">= 4.0"], ["transgrp", ">= 3.6"]],
   ExternalConditions := []),
  AvailabilityTest := ReturnTrue,
  Autoload := false
