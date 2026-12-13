@@ -54,11 +54,16 @@ contains the degree-by-degree measurements.
 In the recorded development run, the routine constructed all 37 odd prime
 products at most 200, including squares, returning 24,920 groups in 66.369
 GAP CPU seconds total. Degree 155 returned 3,518 groups in 12.973 seconds.
-Every returned group passed a transitivity check, and product-action counts
-matched Corollary 12 of the revised paper. The saved-list class comparison
-through degree 100 remains incomplete for degree 91, so these checks should not
-be read as an independent completeness proof for every degree. These figures
-are from the development checkout; they have not been rerun on this branch.
+The [regression on the reviewed branch](tests/merge_review/README.md) now
+confirms the counts and transitivity for all 37 odd semiprime degrees
+through 200 and the product-action counts from Corollary 12 for all 32
+distinct odd-prime pairs. The fresh constructor calls took 31.136 summed
+GAP CPU seconds. All 16 semiprime degrees through 48 also match the official
+TransGrp catalogue bijectively. The development and reviewed-branch timing
+conditions differ; these checks do not independently establish completeness
+or irredundancy above the catalogue range. The regression also repeats the
+archived-list class comparisons for the remaining odd semiprime degrees
+through 100, with the degree-91 comparison still unfinished.
 
 ## Construction and conjugacy for distinct odd primes
 

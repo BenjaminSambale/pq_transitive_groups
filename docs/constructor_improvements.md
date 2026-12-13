@@ -120,6 +120,13 @@ range, agreement of counts and transitivity is evidence, not an independent
 completeness or irredundancy proof. Historical timing columns in the table
 come from separate runs and are not paired comparisons.
 
-These observations were made on the development checkout before this branch
-was prepared. The branch adapts its package paths to Benjamin's repository;
-the benchmark and regression were not rerun after that adaptation.
+The timing observations were made on the development checkout before this
+branch was prepared. The [regression on the reviewed branch](../tests/merge_review/README.md)
+repeated the 37-degree benchmark with fresh processes and returned the
+same 24,920 transitive groups in 31.136 summed GAP CPU seconds. All 32
+product-action counts agree with Corollary 12. The 16 semiprime degrees
+through 48 were also verified bijectively against the official catalogue.
+The archived-list comparisons were repeated for the remaining odd semiprime
+degrees through 100, with the degree-91 comparison still unfinished after
+at least 1,000 verified matches. The new timings use different run conditions
+from the development table.

@@ -29,9 +29,14 @@ end;
 # Every match is checked in the full symmetric group, so a bijection
 # proves that the two lists represent exactly the same classes.
 PQReviewReferenceBijection := function(groups,reference,n,prepare,witness)
-  local refData,signatures,used,i,a,j,tau,found;
+  local refData,signatures,used,i,a,j,tau,found,progress;
   if Length(groups)<>Length(reference) then Error("reference count mismatch"); fi;
-  refData:=List(reference,g->prepare(g,n));
+  progress:=IsBound(PQReviewSavedReference);
+  refData:=[];
+  for i in [1..Length(reference)] do
+    Add(refData,prepare(reference[i],n));
+    if progress and i mod 100=0 then Print("REFERENCE_DATA ",i,"\n"); fi;
+  od;
   signatures:=List(refData,r->r.signature);
   used:=BlistList([1..Length(reference)],[]);
   for i in [1..Length(groups)] do
@@ -48,6 +53,7 @@ PQReviewReferenceBijection := function(groups,reference,n,prepare,witness)
       fi;
     od;
     if not found then Error("unmatched reference class at degree ",n," index ",i); fi;
+    if progress and i mod 100=0 then Print("REFERENCE_MATCHED ",i,"\n"); fi;
   od;
   if not ForAll(used,x->x) then Error("unused reference class"); fi;
 end;
