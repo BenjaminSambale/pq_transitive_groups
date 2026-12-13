@@ -37,6 +37,34 @@ there is one and these directories otherwise. The primitive groups of
 degree $p^2$ come from PrimGrp, so $p=q\ge 67$ needs the PrimGrp data for
 degrees 4096 to 8191, which is distributed separately.
 
+The current distinct-odd-prime constructor uses factor-exponent tuples to
+take orbits on invariant multiplier kernels before constructing the groups.
+It computes first cohomology on primary components, with cached vanishing
+tests, and uses the revised conjugacy criteria in Theorem 11 before forming
+permutation groups. The Chinese remainder theorem combines the component
+classes. For self-normalizing tops with squarefree multiplier exponent,
+there is no further normalizer action on these classes. In the general
+primary section calculation, the same normalizer element acts on every
+component.
+The [implementation note](docs/constructor_improvements.md) gives the
+module calculations, selection criteria, code entry points and validation
+limits; its [benchmark table](benchmarks/odd_semiprimes_through_200.tsv)
+contains the degree-by-degree measurements.
+
+In the recorded development run, the routine constructed all 37 odd prime
+products at most 200, including squares, returning 24,920 groups in 66.369
+GAP CPU seconds total. Degree 155 returned 3,518 groups in 12.973 seconds.
+The [regression on the reviewed branch](tests/merge_review/README.md) now
+confirms the counts and transitivity for all 37 odd semiprime degrees
+through 200 and the product-action counts from Corollary 12 for all 32
+distinct odd-prime pairs. The fresh constructor calls took 31.136 summed
+GAP CPU seconds. All 16 semiprime degrees through 48 also match the official
+TransGrp catalogue bijectively. The development and reviewed-branch timing
+conditions differ; these checks do not independently establish completeness
+or irredundancy above the catalogue range. The regression also repeats the
+archived-list class comparisons for the remaining odd semiprime degrees
+through 100, with the degree-91 comparison still unfinished.
+
 ## Construction and conjugacy for distinct odd primes
 
 If the group admits both block sizes, the block systems give a $p\times q$
@@ -80,13 +108,18 @@ conjugators between representatives.
 
 For a fixed pair of grid projections, the order $t$ of the common quotient
 determines both kernels. The remaining choices are identifications of the
-cyclic quotients of order $t$. The code takes orbits on the units modulo $t$
-under the automorphisms induced by the two projection normalizers. When
-the degree-$p$ projection maps isomorphically to the common quotient, its
-normalizer realizes all the automorphisms of $C_p$, so one graph suffices.
+cyclic quotients of order $t$. By Theorem 11, both projection normalizers act
+trivially on these quotients, so every unit modulo $t$ gives a distinct
+identification. When the degree-$p$ projection maps isomorphically to the
+common quotient, its normalizer realizes all the automorphisms of $C_p$, so
+one graph suffices.
 For a faithful action on the blocks, fix the top $H$ and the first block.
-Conjugacy of the coset actions then amounts to conjugacy of their point
-stabilizers under $N_{S_q}(H)_1$. The routine selects these subgroups before
+When the $p$-system is unique, conjugacy of the coset actions amounts to
+conjugacy of their point stabilizers under $N_{S_q}(H)_1$. In the exceptional
+cases $(p,q)=(3,7)$ and $(5,11)$, the groups $\mathrm{PSL}_2(7)$ and
+$\mathrm{PSL}_2(11)$ may have more than one $p$-system. The routine uses
+orbits under $\operatorname{Aut}(H)$ together with conjugacy in $H$ in these
+two degrees, as in Theorem 11(J1). It selects the representatives before
 forming the coset actions.
 
 For a single block size with nontrivial kernel, the multiplier sections
@@ -137,7 +170,10 @@ diagonal and augmentation calculation also applies when the $m$-cycle
 or the full top acts irreducibly on each residue-field augmentation and
 the point stabilizer contributes no additional characters. In that case
 the twists are characters of the top on the diagonal quotient. The
-normalizer must fix the characters for this shortcut to apply.
+normalizer fixes these characters: the socle $S$ of the prime-degree top
+$H$ is characteristic in $H$, and $N_{S_m}(S)/S$ is cyclic by Lemma 1(b)
+of the revised paper. Thus $N_{S_m}(H)$ acts trivially on $H/S$, as in
+the proof of Theorem 11(X).
 
 For a solvable prime-degree top $H$ and $m$ prime to $e$, the normal regular
 $C_m$ has vanishing first cohomology on the multiplier quotient. Its fixed
