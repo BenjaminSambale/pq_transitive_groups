@@ -43,6 +43,10 @@ It computes first cohomology on primary components, with cached vanishing
 tests, and uses the revised conjugacy criteria in Theorem 11 before forming
 permutation groups. In self-normalizing-top cases, CRT combines the component
 data; the same normalizer element acts on every component.
+The [implementation note](docs/constructor_improvements.md) gives the
+module calculations, selection criteria, code entry points and validation
+limits; its [benchmark table](benchmarks/odd_semiprimes_through_200.tsv)
+contains the degree-by-degree measurements.
 
 In the recorded development run, the routine constructed all 37 odd prime
 products at most 200, including squares, returning 24,920 groups in 66.369
