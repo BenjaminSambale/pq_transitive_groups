@@ -7,12 +7,10 @@
 ## catalogue is used.  Prime-local descriptors come from theory_prime.g.
 #############################################################################
 
-if not IsBoundGlobal("TwoPTheoryTwoBlockPermutation") then
 BindGlobal("TwoPTheoryTwoBlockPermutation", function(p, x, y)
     return PermList(Concatenation(List([1..p], i -> i^x),
                                   List([1..p], i -> p+i^y)));
 end);
-fi;
 
 # Direct roots of x^2=1 modulo t.  Odd prime powers have the roots +/-1;
 # powers of 2 have one, two, or four roots.  The Chinese remainder theorem

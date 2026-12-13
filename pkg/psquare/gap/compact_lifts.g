@@ -10,7 +10,7 @@ BindGlobal("PSquareCompactPrimaryOffsets", function(p, ctx, profile, index)
     levels := profile.levels[index];
     key := String(c.modulus);
     if not IsBound(ctx.primary.(key)) then
-        ctx.primary.(key) := rec(groups := rec(), offsets := rec());
+        ctx.primary.(key) := rec(offsets := rec());
     fi;
     work := ctx.primary.(key);
     if IsBound(work.offsets.(String(levels))) then return work.offsets.(String(levels)); fi;

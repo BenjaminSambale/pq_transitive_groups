@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Explicit pair-block groups of degree 2p. Coordinates are adjacent pairs.
 # E is the binary vector space on p coordinates; C is its constant line.
-# See research/AFFINE_PAIR_PROOF.txt and THEORETICAL_CLASSIFICATION.txt.
 
 BindGlobal("TwoPTheoryPairLift",function(p,h,v)
  local images,x,y,b;
@@ -65,6 +64,26 @@ BindGlobal("TwoPTheoryPairNecklaceMasks",function(t,maxc)
   if isleast then Add(answers,mask);fi;
  od;
  return answers;
+end);
+
+# The invariant subspaces of the binary permutation module of a top that
+# contains the standard p-cycle are cyclic ideals. Each is returned as the set
+# of factors of x^p-1 that divide all its elements.
+BindGlobal("TwoPTheoryPairInvariantIdeals",function(plan,top)
+ local field,variable,module;
+ field:=plan.field;
+ variable:=IndeterminateNumberOfUnivariateRationalFunction(plan.indeterminate);
+ module:=GModuleByMats(List(GeneratorsOfGroup(top),g->PermutationMat(g,plan.prime,field)),field);
+ return List(MTX.BasesSubmodules(module),function(basis)
+  local g,v,selected;
+  g:=plan.polynomial;
+  for v in basis do g:=Gcd(g,UnivariatePolynomial(field,List(v),variable));od;
+  selected:=Filtered([1..plan.number_factors],i->IsZero(g mod plan.factors[i]));
+  if plan.prime-Sum(plan.factor_degrees{selected})<>Length(basis) then
+   Error("Invariant subspace is not the expected cyclic ideal");
+  fi;
+  return selected;
+ end);
 end);
 
 # The relevant character spaces in the generic nonsolvable branch have
@@ -155,14 +174,14 @@ BindGlobal("TwoPTheoryPairGroups",function(arg)
  local p,opts,plan,maxc,groups,rows,counts,start,zero,ones,append,
   primitive,multperm,constantfactor,nonconstant,d,a,part,blocks,firstblock,
   nextblock,ordered,t,masks,mask,n,selected,i,hasC,ideal,H,gens,vectors,
-  descriptors,descriptor,family,modules,moduleopts,summary,context,top,
+  descriptors,descriptor,family,modules,context,top,
   ep,fp,relators,lifts,achar,bchar,av,bv,shapiro,projection,kind,knownIrreducible,topGroups,affineDivisors;
  if Length(arg)<1 or Length(arg)>2 then Error("Use TwoPTheoryPairGroups(p[, options])");fi;
  p:=arg[1];opts:=rec();if Length(arg)=2 then opts:=arg[2];fi;
  if not IsInt(p) or p<3 or not IsPrimeInt(p) then Error("p must be an odd prime");fi;
  start:=Runtime();plan:=TwoPCyclicKernelPlan(p,opts);
  if plan.status<>"ready" then return plan;fi;
- maxc:=65536;if IsBound(opts.max_candidates) then maxc:=opts.max_candidates;fi;
+ maxc:=2^22;if IsBound(opts.max_candidates) then maxc:=opts.max_candidates;fi;
  groups:=[];rows:=[];counts:=rec(affine:=0,generic_nonsolvable:=0,
   defining_characteristic:=0,exceptional:=0,total:=0);
  zero:=ListWithIdenticalEntries(p,Zero(GF(2)));
@@ -245,11 +264,9 @@ BindGlobal("TwoPTheoryPairGroups",function(arg)
    modules:=List([[1..plan.number_factors],nonconstant,[constantfactor],[]],
     indices->TwoPTheoryPairIdeal(plan,indices));
   else
-   moduleopts:=rec(top:=H,max_candidates:=maxc,max_prime:=p);
-   if IsBound(opts.max_matrix_cells) then moduleopts.max_matrix_cells:=opts.max_matrix_cells;fi;
-   summary:=TwoPCyclicKernels(p,moduleopts);
-   if summary.status<>"complete" then return summary;fi;
-   modules:=summary.kernels;top:=summary.top_context.top;
+   context:=TwoPNormalizedPrimeTop(p,H);top:=context.top;
+   modules:=List(TwoPTheoryPairInvariantIdeals(plan,top),
+    indices->TwoPTheoryPairIdeal(plan,indices));
   fi;
   if (p=7 and Size(top)=168) or (p=23 and Size(top)=10200960) then
    # Both exceptional tops are self-normalizing in S_p. Conjugation by

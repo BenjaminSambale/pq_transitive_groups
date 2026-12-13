@@ -1,4 +1,4 @@
-# Theory constructors use ordinary GAP groups, with no Hulpke overrides.
+# SPDX-License-Identifier: GPL-2.0-or-later
 BindGlobal("TwoPTheoryProjectiveCache",rec());
 BindGlobal("TwoPTheoryPrimeCache",rec());
 

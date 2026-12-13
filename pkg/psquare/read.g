@@ -8,4 +8,3 @@ ReadPackage("PSquare","gap/compact_lifts.g");
 ReadPackage("PSquare","gap/compact.g");
 ReadPackage("PSquare","gap/construct.g");
 ReadPackage("PSquare","gap/indexed.g");
-ReadPackage("PSquare","gap/pargap.g");
