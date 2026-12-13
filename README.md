@@ -41,8 +41,11 @@ The current distinct-odd-prime constructor uses factor-exponent tuples to
 take orbits on invariant multiplier kernels before constructing the groups.
 It computes first cohomology on primary components, with cached vanishing
 tests, and uses the revised conjugacy criteria in Theorem 11 before forming
-permutation groups. In self-normalizing-top cases, CRT combines the component
-data; the same normalizer element acts on every component.
+permutation groups. The Chinese remainder theorem combines the component
+classes. For self-normalizing tops with squarefree multiplier exponent,
+there is no further normalizer action on these classes. In the general
+primary section calculation, the same normalizer element acts on every
+component.
 The [implementation note](docs/constructor_improvements.md) gives the
 module calculations, selection criteria, code entry points and validation
 limits; its [benchmark table](benchmarks/odd_semiprimes_through_200.tsv)
@@ -106,8 +109,12 @@ identification. When the degree-$p$ projection maps isomorphically to the
 common quotient, its normalizer realizes all the automorphisms of $C_p$, so
 one graph suffices.
 For a faithful action on the blocks, fix the top $H$ and the first block.
-Conjugacy of the coset actions then amounts to conjugacy of their point
-stabilizers under $N_{S_q}(H)_1$. The routine selects these subgroups before
+When the $p$-system is unique, conjugacy of the coset actions amounts to
+conjugacy of their point stabilizers under $N_{S_q}(H)_1$. In the exceptional
+cases $(p,q)=(3,7)$ and $(5,11)$, the groups $\mathrm{PSL}_2(7)$ and
+$\mathrm{PSL}_2(11)$ may have more than one $p$-system. The routine uses
+orbits under $\operatorname{Aut}(H)$ together with conjugacy in $H$ in these
+two degrees, as in Theorem 11(J1). It selects the representatives before
 forming the coset actions.
 
 For a single block size with nontrivial kernel, the multiplier sections
@@ -158,7 +165,10 @@ diagonal and augmentation calculation also applies when the $m$-cycle
 or the full top acts irreducibly on each residue-field augmentation and
 the point stabilizer contributes no additional characters. In that case
 the twists are characters of the top on the diagonal quotient. The
-normalizer must fix the characters for this shortcut to apply.
+normalizer fixes these characters: the socle $S$ of the prime-degree top
+$H$ is characteristic in $H$, and $N_{S_m}(S)/S$ is cyclic by Lemma 1(b)
+of the revised paper. Thus $N_{S_m}(H)$ acts trivially on $H/S$, as in
+the proof of Theorem 11(X).
 
 For a solvable prime-degree top $H$ and $m$ prime to $e$, the normal regular
 $C_m$ has vanishing first cohomology on the multiplier quotient. Its fixed

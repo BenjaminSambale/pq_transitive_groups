@@ -43,17 +43,6 @@ PQPrimeSocleQuotient := function(h)
              generator := a, lift := PreImagesRepresentative(ep, a));
 end;
 
-PQQuotientNormalizerUnits := function(data)
-  local normalizer, powers;
-  if not IsBound(data.normalizerUnits) then
-    normalizer := Normalizer(SymmetricGroup(LargestMovedPoint(data.group)),data.group);
-    powers := List([0..data.degree-1],i->data.generator^i);
-    data.normalizerUnits := Set(GeneratorsOfGroup(normalizer),g->
-      Position(powers,Image(data.quotientMap,data.lift^g))-1);
-  fi;
-  return data.normalizerUnits;
-end;
-
 # Theorem 11(X): the normalizers act trivially on each socle quotient.
 PQGoursatIdentifications := function(left,right,t)
   return Filtered([1..t],u->Gcd(u,t)=1);
@@ -296,10 +285,12 @@ PQSectionData := function(e,h)
     # The point stabilizer surjects onto H_ab since the derived group
     # is transitive. If the restriction adds no e-primary characters,
     # Shapiro gives H^1 of the augmentation quotients equal to zero.
+    # Theorem 11(X)'s argument also applies here: the socle S of H is
+    # characteristic, and N_Sym(m)(S)/S is cyclic by Lemma 1(b).
+    # Hence N_Sym(m)(H) acts trivially on H/S and its characters.
     data := PQPrimeSocleQuotient(h);
     if Gcd(e,Product(AbelianInvariants(Stabilizer(h,1)))/data.degree)=1 and
-       ForAll(Set(FactorsInt(e)),l->PQAugmentationIrreducible(h,m,l)) and
-       (Gcd(e,data.degree)=1 or ForAll(PQQuotientNormalizerUnits(data),x->x=1)) then
+       ForAll(Set(FactorsInt(e)),l->PQAugmentationIrreducible(h,m,l)) then
       powers := List([0..data.degree-1],i->data.generator^i);
       character := rec(degree:=data.degree,exponents:=List(GeneratorsOfGroup(h),x->
         Position(powers,Image(data.quotientMap,x))-1));
@@ -327,10 +318,6 @@ PQSectionData := function(e,h)
     started := Runtime();
     kernelData := ValueGlobal("PQSolvableKernelTupleData")(e,h,cycles,nh);
     kernels := kernelData.kernels;
-    if IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose") then
-      Print("TUPLES ",e," ",m," ",Size(h)," ",Length(kernels)," ",
-      Runtime()-started," ms\n");
-    fi;
     PQSectionProgress(Concatenation("section kernels solvable e ",String(e),
         " m ",String(m)),started);
     started:=Runtime();
@@ -343,9 +330,6 @@ PQSectionData := function(e,h)
   started:=Runtime();
   if Gcd(e,m)=1 then
     kernels:=ValueGlobal("PQPrimeKernelTuples")(e,h,cycles,nh);
-    if IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose") then
-      Print("PRIME KERNELS ",e," ",m," ",Size(h)," ",Length(kernels)," ",Runtime()-started," ms\n");
-    fi;
     orbits:=List(kernels,k->[k]);
   else
     kernels:=PQMultiplierKernels(e,h,cycles,t);
@@ -370,18 +354,10 @@ PQSectionData := function(e,h)
     fi;
     return result;
   fi;
-  started := Runtime();
-  if IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose") then
-    Print("PRIMARY START ",e," ",m," ",Size(h)," ",Length(orbits),"\n");
-  fi;
   started:=Runtime();
   out := ValueGlobal("PQPrimarySectionLifts")(e,h,cycles,List(orbits,o->o[1]),nh);
   PQSectionProgress(Concatenation("section lifts primary e ",String(e),
       " m ",String(m)),started);
-  if IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose") then
-    Print("PRIMARY DONE ",e," ",m," ",Size(h)," ",Length(out)," ",
-    Runtime()-started," ms\n");
-  fi;
   return rec(groups:=out,normalizer:=normalizer,
     topMap:=ActionHomomorphism(normalizer,blocks,OnSets));
 end;

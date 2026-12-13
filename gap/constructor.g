@@ -113,7 +113,11 @@ PQTrivialKernelGroups := function(p,q)
     fi;
     if Size(terminal)>1 then
       ep:=NaturalHomomorphismByNormalSubgroup(k,terminal);
-      if Size(Image(ep)) mod p<>0 then continue; fi;
+      if Size(Image(ep)) mod p<>0 then
+        if trace then Print("PQTRACE trivial-skip ",p," ",q," ",hindex,
+                            " quotient-order ",Runtime()-phase," ms\n"); fi;
+        continue;
+      fi;
       subgroups:=List(Filtered(LowIndexSubgroups(Image(ep),p),
         u->Index(Image(ep),u)=p),u->PreImage(ep,u));
     else

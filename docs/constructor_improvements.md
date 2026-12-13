@@ -65,9 +65,15 @@ orbit in each component: a conjugator has one block action. Therefore
 `PQPrimarySectionLifts` applies **the same element of $N_{S_m}(H)$** to the
 entire tuple of component classes and constructs one group per orbit. The
 self-normalizing, squarefree case uses the finite-field section path in
-[`PQSectionData`](../gap/product_action.g); the other coprime cases use the
-primary path. The familiar diagonal and augmentation shortcuts remain for
-the natural alternating and symmetric tops.
+[`PQSectionData`](../gap/product_action.g), where there is no further
+normalizer action on cohomology classes; the remaining general cases use
+the primary path. The familiar diagonal and augmentation shortcuts remain
+for the natural alternating and symmetric tops. For a nonsolvable
+prime-degree top $H$ with the hypotheses of the diagonal/augmentation
+shortcut, the same argument as in Theorem 11(X) shows that the normalizer
+fixes its diagonal characters: the socle $S$ of $H$ is characteristic, and
+$N_{S_m}(S)/S$ is cyclic by Lemma 1(b). Hence there is no need to compute
+the induced automorphisms of $H/S$ explicitly.
 
 ## Affine lifts and trivial block kernels
 
@@ -90,8 +96,10 @@ orders and the point-stabilizer order rule out impossible index-$p$ actions
 early. For $p=3$, any map to $S_3$ kills the perfect residual, so the
 low-index search can be performed in the resulting quotient. The routine
 removes the product-action subgroup before forming coset actions and takes
-the required conjugacy orbits on point stabilizers. In the two exceptional
-cases it uses automorphisms of the top as specified by Theorem 11.
+the required conjugacy orbits on point stabilizers. In the exceptional
+degrees 21 and 55, it uses automorphisms of the top together with conjugacy
+in the top, as specified by Theorem 11(J1), to account for the actions of
+$\mathrm{PSL}_2(7)$ and $\mathrm{PSL}_2(11)$ with more than one $p$-system.
 
 For the product-action family, Theorem 11 also changes the treatment of the
 Goursat parameter: both projection normalizers act trivially on the socle
