@@ -2,7 +2,7 @@ import argparse,csv,os,re,time
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
-CASES={35:(5,7),55:(5,11),57:(3,19),91:(7,13),327:(3,109),381:(3,127),511:(7,73),781:(11,71),755:(5,151),793:(13,61)}
+CASES={35:(5,7),55:(5,11),57:(3,19),91:(7,13),327:(3,109),341:(11,31),365:(5,73),381:(3,127),511:(7,73),781:(11,71),755:(5,151),793:(13,61)}
 def run(n,root,version,logs,check):
     p,q=CASES[n]
     code=f'''Read("init.g");; SizeScreen([4096,24]);;

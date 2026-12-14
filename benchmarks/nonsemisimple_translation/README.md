@@ -70,3 +70,15 @@ The follow-up is committed locally on the feature branch; the upstream repositor
 From the repository root, run the GAP check scripts by their paths in `benchmarks/nonsemisimple_translation/`. The Python benchmark runner expects a checkout of commit `87a981f` as `--baseline`. For the two newly solved degrees, use `--degree 755 --degree 793 --new-only` (the baseline attempts did not finish). To repeat the smaller paired measurements, use `--degree 57 --degree 327 --degree 381 --degree 511 --degree 781 --skip-transitivity`.
 
 The integrated source also passed all 46 cases of the existing `tests/merge_review/run.py` suite, totaling 25,451 representatives, including all 16 catalogue bijections through degree 48. The existing trace check passed. See `merged_regression.tsv` and `merged_trace.tsv`.
+
+## Direct comparison with merged PR #1
+
+The earlier tables compare against optimized intermediate versions. To measure the cumulative effect, we ran both the merged PR #1 source (commit `ae7917a474fb21491460e704c10893bd620fae02`) and the latest constructor (commit `1cc6a4c`) in fresh serial GAP processes with identical settings and seeds. The constructor CPU time excludes validation for both versions.
+
+| Degree | Groups | PR #1 (s) | Latest (s) | Speedup |
+|---:|---:|---:|---:|---:|
+| 327 | 1,258 | 39.448 | 5.195 | 7.59× |
+| 341 | 15,127 | 25.037 | 4.872 | 5.14× |
+| 365 | 10,131 | 72.880 | 8.300 | 8.78× |
+
+See `pr1_comparison.tsv` and `pr1_comparison_raw.tsv` for the paired data and process memory. With BASE a checkout of the exact PR #1 commit, reproduce using the same runner with `--baseline "$BASE" --output /tmp/pq-pr1-comparison --degree 327 --degree 341 --degree 365 --skip-transitivity`. These are single-run results and do not establish uniform speedups at every degree.
