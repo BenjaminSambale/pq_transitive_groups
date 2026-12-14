@@ -76,45 +76,69 @@ end;
 
 # Enumerate the kernels invariant under a prime-degree group H in C_e^m.
 # Its permutation action preserves the primary components of the base.
+# Enumerate the C_p-invariant lattices between p^a Z^p and Z^p
+# by their maximal invariant sublattices.  Every simple module of C_p
+# over F_p is trivial, so each maximal proper invariant subgroup has
+# index p and contains pK+(c-1)K.
 PQCyclicPrimaryInvariantKernels := function(p,a,h,primaryCycles,top)
-  local m, modulus, cycle, modulusRows, principal, n, v, orbitRows,
-        canonical, ideals, queue, position, candidate, groups, basis, k;
-  m := Length(primaryCycles);
-  modulus := p^a;
-  cycle := First(GeneratorsOfGroup(SylowSubgroup(h,m)),g->not IsOne(g));
-  modulusRows := modulus*IdentityMat(m);
-  principal := [];
-  # The regular cycle makes the primary base the additive group of
-  # (Z/p^a)[C_m]. Each invariant subgroup is an ideal, hence a sum of
-  # principal ideals. A row lattice containing p^a Z^m represents it.
-  for n in [0..modulus^m-1] do
-    v := List([0..m-1],i->QuoInt(n,modulus^i) mod modulus);
-    orbitRows := List([0..m-1],i->Permuted(v,cycle^i));
-    canonical := Filtered(HermiteNormalFormIntegerMat(
-      Concatenation(orbitRows,modulusRows)),r->not IsZero(r));
-    AddSet(principal,canonical);
-  od;
-  ideals := [modulusRows];
-  queue := [modulusRows];
-  position := 1;
+  local m, modulus, cycle, identity, modulusRows, field, ideals, queue,
+        position, basis, inverse, action, relations, ann, d, j, suffix,
+        v, pivot, mat, i, canonical, groups, k, g, valid, started;
+  started:=Runtime();
+  m:=Length(primaryCycles);
+  if m<>p then Error("nonsemisimple cyclic primary degree");fi;
+  modulus:=p^a;
+  cycle:=First(GeneratorsOfGroup(SylowSubgroup(h,m)),g->not IsOne(g));
+  identity:=IdentityMat(m);
+  modulusRows:=modulus*identity;
+  field:=GF(p);
+  ideals:=[identity];queue:=[identity];position:=1;
   while position<=Length(queue) do
-    for candidate in principal do
-      canonical := Filtered(HermiteNormalFormIntegerMat(
-        Concatenation(queue[position],candidate)),r->not IsZero(r));
-      if not canonical in ideals then
-        AddSet(ideals,canonical);
-        Add(queue,canonical);
-      fi;
+    basis:=queue[position];position:=position+1;
+    if basis=modulusRows then continue;fi;
+    inverse:=basis^-1;
+    # Coordinates in the lattice basis. The relations from the bottom
+    # lattice and from c-1 describe K/(pK+(c-1)K) over F_p.
+    action:=List(basis,r->Permuted(r,cycle))*inverse;
+    relations:=Concatenation(modulusRows*inverse,action-identity)*One(field);
+    ann:=NullspaceMat(TransposedMat(relations));
+    d:=Length(ann);
+    # One vector for every projective line of the dual, normalized in
+    # this annihilator basis. Its kernel has index p in K.
+    for j in [1..d] do
+      for suffix in Cartesian(List([j+1..d],i->AsList(field))) do
+        v:=ann[j];
+        for i in [j+1..d] do v:=v+suffix[i-j]*ann[i];od;
+        pivot:=PositionProperty(v,z->not IsZero(z));
+        v:=v/v[pivot];
+        mat:=IdentityMat(m);
+        for i in [1..m] do
+          if i<>pivot then mat[i][pivot]:=-Int(v[i]);fi;
+        od;
+        mat[pivot][pivot]:=p;
+        canonical:=HermiteNormalFormIntegerMat(mat*basis);
+        if not canonical in ideals then
+          AddSet(ideals,canonical);Add(queue,canonical);
+        fi;
+      od;
     od;
-    position := position+1;
   od;
-  groups := [];
+  groups:=[];
+  # A cyclic invariant subgroup is a kernel exactly when it is also
+  # invariant under the full top. Test the lattice before making a group.
   for basis in ideals do
-    k := Group(List(basis,row->Product([1..m],i->primaryCycles[i]^row[i])),());
+    inverse:=basis^-1;
+    valid:=ForAll(GeneratorsOfGroup(h),g->
+      ForAll(List(basis,r->Permuted(r,g))*inverse,r->ForAll(r,IsInt)));
+    if not valid then continue;fi;
+    k:=Group(List(basis,row->Product([1..m],i->primaryCycles[i]^row[i])),());
     SetSize(k,modulus^m/AbsInt(DeterminantMat(basis)));
-    if ForAll(GeneratorsOfGroup(top),x->
-       ForAll(GeneratorsOfGroup(k),y->y^x in k)) then Add(groups,k); fi;
+    Add(groups,k);
   od;
+  if IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose") then
+    Print("PQTRACE cyclic-primary-ideals p ",p," a ",a," m ",m,
+      " cyclic ",Length(ideals)," invariant ",Length(groups)," ms ",Runtime()-started,"\n");
+  fi;
   return groups;
 end;
 
@@ -139,16 +163,9 @@ PQMultiplierKernels := function(e,h,cycles,top)
       primaryKernels := List(MTX.BasesSubmodules(module),
         basis -> PQVectorGroup(basis,primaryCycles));
     elif p = m then
-      # For small nonsemisimple components, enumerate the ideals of the
-      # cyclic group ring directly, before filtering for the full top.
-      if p^(a*m)<=100000 then
-        primaryKernels := PQCyclicPrimaryInvariantKernels(
-          p,a,h,primaryCycles,top);
-      else
-        primaryKernels := Filtered(List(
-          ConjugacyClassesSubgroups(Group(primaryCycles)),Representative),
-          invariant);
-      fi;
+      # Traverse maximal cyclic-invariant sublattices, without first
+      # enumerating every element or subgroup of the primary base.
+      primaryKernels := PQCyclicPrimaryInvariantKernels(p,a,h,primaryCycles,top);
     else
       # An m-cycle makes the base the regular module of C_m. Each
       # irreducible factor of x^m-1 over GF(p) defines a direct summand

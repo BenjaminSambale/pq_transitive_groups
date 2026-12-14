@@ -36,9 +36,8 @@ formed only for the surviving orbit representatives.
 For solvable $H$, the regular cycle is normal in $H$. Its normalizer
 permutes the lifted factors, so the simpler factor-permutation action in
 `PQSolvableKernelTupleData` applies. When $m$ divides $e$, the cyclic module
-is no longer semisimple modulo $m$ and the constructor retains its primary
-component fallback. The branch does not claim that tuple enumeration covers
-this case.
+is no longer semisimple modulo $m$ and the semisimple tuple enumeration does not cover this case. The
+follow-up below treats the nonsemisimple component by invariant sublattices.
 
 ## Sections above the top
 
@@ -149,7 +148,8 @@ semisimple decomposition is not available. For small primary components
 (the order is at most 100000), the cyclic group ring instead gives an
 ideal enumeration: form all principal ideals as row lattices containing
 the modulus lattice, close under sums and filter for invariance under
-the full top. Larger components retain the earlier fallback.
+the full top. This small-component algorithm was superseded by the maximal invariant
+sublattice traversal described below.
 
 The field and primary multiplier lifts now try certifying vanishing
 first cohomology on the composition factors of the residue-field
@@ -180,3 +180,14 @@ quotients. The code tests these hypotheses before taking the shortcut.
 The [benchmark](../benchmarks/pq_affine_optimizations/README.md) records
 the measured effect in ten difficult degrees, including six with
 neither prime equal to 3.
+
+## Nonsemisimple ideals and direct scalar translation orbits
+
+The next follow-up replaces the earlier small-component ideal traversal
+and expensive large-component subgroup fallback by descending through
+maximal invariant sublattices. For solvable scalar tops it also enumerates
+translation supports as binary necklaces under the induced cyclic
+normalizer action, constructing one cyclic translation generator for
+each orbit representative. The mathematical arguments, regression scope
+and large-degree benchmarks are given in the
+[follow-up notes](../benchmarks/nonsemisimple_translation/README.md).

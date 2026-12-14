@@ -309,6 +309,80 @@ PQAffineLifts := function(t,basis,cycles,section,model,field)
   return groups;
 end;
 
+# For a solvable prime-degree top H=C_m:C_d, the nontrivial
+# factors of X^m-1 are a regular orbit of the multiplier group modulo
+# <s>. H-orbits of factors therefore have one cyclic normalizer action.
+# Enumerate binary necklaces on these orbits, with the diagonal factor
+# separate. A sum of the selected idempotents is a cyclic generator of
+# the corresponding translation module, not a full basis.
+PQSolvableScalarSupports:=function(s,m,h,cycles)
+  local c,positions,field,x,poly,f,cofactor,proj,first,
+        n,d,r,w,rotate,orbit,rows,i,j,rank,seeds,diagonal,seed,
+        support,word,visit,started;
+  started:=Runtime();
+  c:=First(GeneratorsOfGroup(SylowSubgroup(h,m)),g->not IsOne(g));
+  positions:=List([0..m-1],i->1^(c^i));
+  field:=GF(s);x:=Indeterminate(field);poly:=x^m-One(field);
+  n:=QuoInt(m-1,OrderMod(s,m));
+  d:=Size(h)/m;
+  r:=Gcd(n,QuoInt(m-1,d));
+  w:=PrimitiveRootMod(m);
+  f:=First(Factors(poly),z->z<>x-One(field));
+  cofactor:=Quotient(poly,f);
+  proj:=EuclideanRemainder(cofactor*GcdRepresentation(cofactor,f)[1],poly);
+  first:=List(CoefficientsOfUnivariatePolynomial(proj),Int);
+  Append(first,ListWithIdenticalEntries(m-Length(first),0));
+  rotate:=function(row)
+    local v,j;
+    v:=ListWithIdenticalEntries(m,0);
+    for j in [0..m-1] do v[(j*w mod m)+1]:=row[j+1];od;
+    return v;
+  end;
+  orbit:=[first];
+  for i in [2..n] do Add(orbit,rotate(orbit[i-1]));od;
+  if rotate(orbit[n])<>first or Length(Set(orbit))<>n then
+    Error("invalid cyclic factor orbit");
+  fi;
+  seed:=row->Product([1..m],i->cycles[positions[i]]^(row[i] mod s));
+  seeds:=[];
+  for i in [1..r] do
+    rows:=Sum(List([0..QuoInt(n,r)-1],j->orbit[i+j*r]));
+    Add(seeds,seed(rows));
+  od;
+  rank:=QuoInt(m-1,r);
+  # A nonzero constant vector generates the diagonal factor.
+  diagonal:=Product(cycles);
+  support:=[];
+  word:=ListWithIdenticalEntries(r+1,0);
+  # Fredricksen-Kessler-Maiorana necklace recursion: only a canonical
+  # word is emitted for each orbit under cyclic rotation.
+  visit:=function(t,period)
+    local j,selected,perm,dim;
+    if t>r then
+      if r mod period<>0 then return;fi;
+      selected:=Filtered([1..r],j->word[j+1]=1);
+      if IsEmpty(selected) then perm:=();else perm:=Product(seeds{selected});fi;
+      dim:=rank*Length(selected);
+      if dim>0 then Add(support,[perm,dim,false]);fi;
+      Add(support,[perm*diagonal,dim+1,true]);
+      return;
+    fi;
+    word[t+1]:=word[t-period+1];
+    visit(t+1,period);
+    if word[t-period+1]=0 then
+      word[t+1]:=1;
+      visit(t+1,t);
+    fi;
+  end;
+  visit(1,1);
+  if IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose") then
+    Print("PQTRACE scalar-necklaces s ",s," m ",m," top ",Size(h),
+      " factors ",n," orbits ",r," supports ",Length(support),
+      " ms ",Runtime()-started,"\n");
+  fi;
+  return support;
+end;
+
 PQAffineBlockGroups := function(s,m,h,sections)
   local e, topMap, alpha, cycles, out, r, field, normalizer, section,
         mons, module, mats, basisList, basis, t, g, splitOnly, presentation,
@@ -319,7 +393,8 @@ PQAffineBlockGroups := function(s,m,h,sections)
         phase, monomialMs, moduleMs, kernelMs, orbitMs, liftMs, outBefore,
         basisCount, hLabel, kernelLabel, generatorCache, generatorData,
         entries, cachedCount, newCount, fullCount, scalarSplitCertificate,
-        scalarSplit, scalarSplitCount;
+        scalarSplit, scalarSplitCount, scalarSupports, supportData,
+        nonsplit, liftGenerators;
   e := s-1;
   topMap := sections.topMap;
   alpha := PQMultiplier(s);
@@ -330,6 +405,7 @@ PQAffineBlockGroups := function(s,m,h,sections)
   abelianOrder := fail;
   irreducibleAugmentation := fail;
   scalarBases := fail;
+  scalarSupports := fail;
   scalarSplitCertificate:=fail; scalarSplitCount:=0;
   solvableData := fail;
   diag:=ListWithIdenticalEntries(m,One(GF(s)));
@@ -414,6 +490,45 @@ PQAffineBlockGroups := function(s,m,h,sections)
         basisList := Filtered(MTX.BasesSubmodules(module),b->Length(b)>0 and
           (not splitOnly or Length(b)>1));
       fi;
+    elif Gcd(e,m)=1 and IsSolvableGroup(h) and ForAll(entries,x->x.scalar) then
+      # Enumerate translation supports up to the cyclic normalizer once.
+      # A single cyclic seed per support suffices in the resulting group.
+      phase:=Runtime();
+      if scalarSupports=fail then
+        scalarSupports:=PQSolvableScalarSupports(s,m,h,cycles);
+      fi;
+      kernelMs:=Runtime()-phase;
+      nonsplit:=not splitOnly and Size(h) mod s=0 and
+        ForAll(GeneratorsOfGroup(r),x->((1^x-1) mod e)=0);
+      liftGenerators:=fail;
+      if nonsplit then
+        if solvableData=fail then
+          solvableData:=PQPrimeSocleQuotient(h);
+          powers:=List([0..solvableData.degree-1],i->solvableData.generator^i);
+        fi;
+        liftGenerators:=List([1..Length(mons)],i->mons[i]*Product(cycles)^
+          (Position(powers,Image(solvableData.quotientMap,
+            PQMonomialTop(GeneratorsOfGroup(r)[i],e,m)))-1));
+      fi;
+      phase:=Runtime();outBefore:=Length(out);
+      for supportData in scalarSupports do
+        if supportData[2]>1 then
+          g:=Group(Concatenation([supportData[1]],mons));
+          SetSize(g,s^supportData[2]*Size(r));Add(out,g);
+          if supportData[2]=m then fullCount:=fullCount+1;fi;
+        fi;
+        if nonsplit and not supportData[3] then
+          g:=Group(Concatenation([supportData[1]],liftGenerators));
+          SetSize(g,s^supportData[2]*Size(r));Add(out,g);
+        fi;
+      od;
+      if trace then
+        Print("PQTRACE scalar-support-lifts s ",s," m ",m," top ",Size(h),
+          " groups ",Length(out)-outBefore," supports ",Length(scalarSupports),
+          " kernel-ms ",kernelMs," lift-ms ",Runtime()-phase,
+          " total-ms ",Runtime()-callStart,"\n");
+      fi;
+      continue;
     elif Gcd(e,m)=1 and ForAll(entries,x->x.scalar) then
       # A scalar twist has the same invariant subspaces as the natural
       # permutation module. Coprimality excludes nonconstant scalar
