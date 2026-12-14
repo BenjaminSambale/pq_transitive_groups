@@ -76,6 +76,48 @@ end;
 
 # Enumerate the kernels invariant under a prime-degree group H in C_e^m.
 # Its permutation action preserves the primary components of the base.
+PQCyclicPrimaryInvariantKernels := function(p,a,h,primaryCycles,top)
+  local m, modulus, cycle, modulusRows, principal, n, v, orbitRows,
+        canonical, ideals, queue, position, candidate, groups, basis, k;
+  m := Length(primaryCycles);
+  modulus := p^a;
+  cycle := First(GeneratorsOfGroup(SylowSubgroup(h,m)),g->not IsOne(g));
+  modulusRows := modulus*IdentityMat(m);
+  principal := [];
+  # The regular cycle makes the primary base the additive group of
+  # (Z/p^a)[C_m]. Each invariant subgroup is an ideal, hence a sum of
+  # principal ideals. A row lattice containing p^a Z^m represents it.
+  for n in [0..modulus^m-1] do
+    v := List([0..m-1],i->QuoInt(n,modulus^i) mod modulus);
+    orbitRows := List([0..m-1],i->Permuted(v,cycle^i));
+    canonical := Filtered(HermiteNormalFormIntegerMat(
+      Concatenation(orbitRows,modulusRows)),r->not IsZero(r));
+    AddSet(principal,canonical);
+  od;
+  ideals := [modulusRows];
+  queue := [modulusRows];
+  position := 1;
+  while position<=Length(queue) do
+    for candidate in principal do
+      canonical := Filtered(HermiteNormalFormIntegerMat(
+        Concatenation(queue[position],candidate)),r->not IsZero(r));
+      if not canonical in ideals then
+        AddSet(ideals,canonical);
+        Add(queue,canonical);
+      fi;
+    od;
+    position := position+1;
+  od;
+  groups := [];
+  for basis in ideals do
+    k := Group(List(basis,row->Product([1..m],i->primaryCycles[i]^row[i])),());
+    SetSize(k,modulus^m/AbsInt(DeterminantMat(basis)));
+    if ForAll(GeneratorsOfGroup(top),x->
+       ForAll(GeneratorsOfGroup(k),y->y^x in k)) then Add(groups,k); fi;
+  od;
+  return groups;
+end;
+
 PQMultiplierKernels := function(e,h,cycles,top)
   local m, kernels, part, p, a, primaryCycles, field, mats, module,
         cycle, liftedCycle, ring, identity, shift, x, polynomial, factor,
@@ -97,11 +139,16 @@ PQMultiplierKernels := function(e,h,cycles,top)
       primaryKernels := List(MTX.BasesSubmodules(module),
         basis -> PQVectorGroup(basis,primaryCycles));
     elif p = m then
-      # The cycle action is no longer semisimple modulo p. Enumerate only
-      # this primary component, which is C_9^3 in degree 57.
-      primaryKernels := Filtered(List(
-        ConjugacyClassesSubgroups(Group(primaryCycles)),Representative),
-        invariant);
+      # For small nonsemisimple components, enumerate the ideals of the
+      # cyclic group ring directly, before filtering for the full top.
+      if p^(a*m)<=100000 then
+        primaryKernels := PQCyclicPrimaryInvariantKernels(
+          p,a,h,primaryCycles,top);
+      else
+        primaryKernels := Filtered(List(
+          ConjugacyClassesSubgroups(Group(primaryCycles)),Representative),
+          invariant);
+      fi;
     else
       # An m-cycle makes the base the regular module of C_m. Each
       # irreducible factor of x^m-1 over GF(p) defines a direct summand
@@ -211,7 +258,7 @@ end;
 # to e, inflation-restriction reduces the complement classes modulo K
 # to Hom(H/C_m, D/(D intersect K)), where D is the diagonal. The top
 # normalizer acts trivially on both cyclic groups in this Hom.
-PQSolvableTopSections := function(e,h,cycles,kernels,diagonalExponents)
+PQSolvableTopSections := function(e,h,cycles,kernelOrders,diagonalExponents,orbitSeeds)
   local data, diagonal, topCycle, topLift, out, k,
         order, count, generators, i, g, started, phase, quotientMs, groupMs,
         trace, j;
@@ -223,25 +270,26 @@ PQSolvableTopSections := function(e,h,cycles,kernels,diagonalExponents)
   topCycle := List(GeneratorsOfGroup(data.socle),x->PQTopLift(e,x));
   topLift := PQTopLift(e,data.lift);
   out := [];
-  for j in [1..Length(kernels)] do
-    k:=kernels[j];
+  for j in [1..Length(kernelOrders)] do
     phase:=Runtime();
     order := 1;
     if Gcd(e,data.degree)>1 then order := diagonalExponents[j]; fi;
     count := Gcd(data.degree,order);
-    generators := Concatenation(GeneratorsOfGroup(k),topCycle);
+    # The top cycle conjugates each seed through its full factor. Thus
+    # these generators give the same section without a basis for every K.
+    generators := Concatenation(orbitSeeds[j],topCycle);
     quotientMs:=quotientMs+Runtime()-phase;
     for i in [0..count-1] do
       phase:=Runtime();
       g := Group(Concatenation(generators,[topLift*diagonal^(i*order/count)]));
-      SetSize(g,Size(k)*Size(h));
+      SetSize(g,kernelOrders[j]*Size(h));
       Add(out,g);
       groupMs:=groupMs+Runtime()-phase;
     od;
   od;
   if trace then
     Print("PQTRACE solvable-lifts e ",e," m ",Length(cycles),
-          " kernels ",Length(kernels)," groups ",Length(out),
+          " kernels ",Length(kernelOrders)," groups ",Length(out),
           " quotients ",quotientMs," groups-ms ",groupMs," total ",
           Runtime()-started," ms\n");
   fi;
@@ -316,12 +364,12 @@ PQSectionData := function(e,h)
   # has been chosen, conjugacy of lifts is tested in the quotient by it.
   if Gcd(e,m)=1 and IsSolvableGroup(h) then
     started := Runtime();
-    kernelData := ValueGlobal("PQSolvableKernelTupleData")(e,h,cycles,nh);
-    kernels := kernelData.kernels;
+    kernelData := ValueGlobal("PQSolvableKernelTupleData")(e,h,cycles,nh,false);
     PQSectionProgress(Concatenation("section kernels solvable e ",String(e),
         " m ",String(m)),started);
     started:=Runtime();
-    out := PQSolvableTopSections(e,h,cycles,kernels,kernelData.diagonalExponents);
+    out := PQSolvableTopSections(e,h,cycles,kernelData.kernelOrders,
+      kernelData.diagonalExponents,kernelData.orbitSeeds);
     PQSectionProgress(Concatenation("section lifts solvable e ",String(e),
         " m ",String(m)),started);
     return rec(groups:=out,normalizer:=normalizer,

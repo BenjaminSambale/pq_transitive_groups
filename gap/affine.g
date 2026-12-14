@@ -134,6 +134,20 @@ PQAffineCohomology := function(relators,actions,field)
              coboundaries:=coboundaries);
 end;
 
+# If first cohomology vanishes on every composition factor of a module,
+# the long exact sequence gives vanishing on every subquotient. This
+# certifies all multiplier quotients at once, even for nonsplit modules.
+PQFieldQuotientsSplit := function(relators,actions,field)
+  local factors, factor, cohom;
+  factors := ShallowCopy(MTX.CompositionFactors(GModuleByMats(actions,field)));
+  Sort(factors,function(a,b) return a.dimension<b.dimension; end);
+  for factor in factors do
+    cohom := PQAffineCohomology(relators,factor.generators,field);
+    if not IsEmpty(cohom.basis) then return false; fi;
+  od;
+  return true;
+end;
+
 # In a squarefree multiplier base the quotient by K is the product of
 # its residue-field modules. Compute H^1 on each factor. When the top
 # is self-normalizing, all these classes survive the normalizer action:
@@ -142,9 +156,10 @@ end;
 PQFieldSectionLifts := function(e,h,cycles,kernels)
   local m, presentation, top, components, ell, field, units, mat, section,
         k, choices, gens, rows, coords, actions, cohom, zero, vectors,
-        lifts, i, v, r, groups, started, phase, cohomMs, groupMs, trace;
+        lifts, i, v, r, groups, started, phase, cohomMs, groupMs, trace,
+        actionsSplit, certificateMs;
   started:=Runtime();
-  cohomMs:=0; groupMs:=0;
+  cohomMs:=0; groupMs:=0; certificateMs:=0;
   trace:=IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose");
   m := Length(cycles);
   presentation := PQTopPresentation(h);
@@ -154,18 +169,37 @@ PQFieldSectionLifts := function(e,h,cycles,kernels)
     field := GF(ell);
     units := (e/ell)*PowerModInt(e/ell,-1,ell);
     mat := IdentityMat(m,field);
-    Add(components,rec(field:=field,prime:=ell,
+    actions := List(presentation.generators,x->Permuted(mat,x^-1));
+    actionsSplit := Size(h) mod ell<>0;
+    # With only the usual diagonal/augmentation choices, the extra
+    # composition-factor calculation may not pay for itself. For larger
+    # kernel lists, try the certificate before solving quotient systems.
+    if not actionsSplit and Length(kernels)>4 then
+      phase:=Runtime();
+      actionsSplit:=PQFieldQuotientsSplit(presentation.relators,actions,field);
+      certificateMs:=certificateMs+Runtime()-phase;
+      if trace then
+        Print("PQTRACE field-factor-certificate e ",e," m ",m,
+          " prime ",ell," split ",actionsSplit," ms ",Runtime()-phase,"\n");
+      fi;
+    fi;
+    Add(components,rec(field:=field,prime:=ell,split:=actionsSplit,
       cycles:=List(cycles,x->x^units),
-      actions:=List(presentation.generators,x->Permuted(mat,x^-1))));
+      actions:=actions));
   od;
   groups := [];
+  # When all components split there is no need to retain the presentation
+  # generators in the resulting permutation groups.
+  if ForAll(components,c->c.split) then
+    top:=List(GeneratorsOfGroup(h),x->PQTopLift(e,x));
+  fi;
   for k in kernels do
     choices := [];
     gens := GeneratorsOfGroup(k);
     for section in components do
       phase:=Runtime();
       field := section.field;
-      if Size(h) mod section.prime<>0 then
+      if section.split then
         Add(choices,[ListWithIdenticalEntries(Length(top),())]);
         continue;
       fi;
@@ -198,7 +232,8 @@ PQFieldSectionLifts := function(e,h,cycles,kernels)
   od;
   if trace then
     Print("PQTRACE field-lifts e ",e," m ",m," kernels ",Length(kernels),
-          " groups ",Length(groups)," cohom ",cohomMs," groups-ms ",groupMs,
+          " groups ",Length(groups)," cohom ",cohomMs," certificate ",certificateMs,
+          " groups-ms ",groupMs,
           " total ",Runtime()-started," ms\n");
   fi;
   return groups;
@@ -282,7 +317,9 @@ PQAffineBlockGroups := function(s,m,h,sections)
         standardScalarTop, scalarBases, scalarSelected, scalarGroup, scalarKernel,
         solvableData, powers, diag, lifted, scalarTrivial, trace, callStart,
         phase, monomialMs, moduleMs, kernelMs, orbitMs, liftMs, outBefore,
-        basisCount, hLabel, kernelLabel;
+        basisCount, hLabel, kernelLabel, generatorCache, generatorData,
+        entries, cachedCount, newCount, fullCount, scalarSplitCertificate,
+        scalarSplit, scalarSplitCount;
   e := s-1;
   topMap := sections.topMap;
   alpha := PQMultiplier(s);
@@ -293,6 +330,7 @@ PQAffineBlockGroups := function(s,m,h,sections)
   abelianOrder := fail;
   irreducibleAugmentation := fail;
   scalarBases := fail;
+  scalarSplitCertificate:=fail; scalarSplitCount:=0;
   solvableData := fail;
   diag:=ListWithIdenticalEntries(m,One(GF(s)));
   fullBasis := IdentityMat(m,field);
@@ -300,6 +338,22 @@ PQAffineBlockGroups := function(s,m,h,sections)
     local shift;
     shift := ((1^x-1) mod e);
     return ForAll([2..m],i->((e*(i-1)+1)^x-1) mod e=shift);
+  end;
+  # Many multiplier sections use the very same cyclic factor seeds and
+  # lifted top generators. Their monomial lifts and scalar tests depend
+  # only on the permutation and these fixed local coordinates.
+  generatorCache:=NewDictionary((),true);
+  cachedCount:=0; newCount:=0; fullCount:=0;
+  generatorData:=function(x)
+    local data,scalar;
+    data:=LookupDictionary(generatorCache,x);
+    if data<>fail then cachedCount:=cachedCount+1; return data; fi;
+    scalar:=scalarShift(x);
+    data:=rec(lift:=PQMonomialLift(x,topMap,s,m,e,alpha),scalar:=scalar,
+      nonscalarKernel:=not scalar and IsOne(PQMonomialTop(x,e,m)));
+    AddDictionary(generatorCache,x,data);
+    newCount:=newCount+1;
+    return data;
   end;
   section := rec(topMap:=topMap,matrix:=x->PQMonomialMatrix(x,topMap,e,m,s));
   section.normalizer := function()
@@ -318,7 +372,8 @@ PQAffineBlockGroups := function(s,m,h,sections)
     phase:=Runtime();
     model := fail;
     normalizer := fail;
-    mons := List(GeneratorsOfGroup(r),x->PQMonomialLift(x,topMap,s,m,e,alpha));
+    entries:=List(GeneratorsOfGroup(r),generatorData);
+    mons:=List(entries,x->x.lift);
     monomialMs:=Runtime()-phase;
     moduleMs:=0; kernelMs:=0; orbitMs:=0; liftMs:=0;
     # If the multiplier kernel D is nontrivial, each coordinate has a
@@ -332,16 +387,15 @@ PQAffineBlockGroups := function(s,m,h,sections)
     scalarSelected := false;
     standardScalarTop := s>2 and s<>m and m>=7 and
       (Size(h)=Factorial(m) or 2*Size(h)=Factorial(m)) and
-      ForAll(GeneratorsOfGroup(r),scalarShift);
-    if ForAny(GeneratorsOfGroup(r),x->
-        IsOne(PQMonomialTop(x,e,m)) and not scalarShift(x)) then
+      ForAll(entries,x->x.scalar);
+    if ForAny(entries,x->x.nonscalarKernel) then
       # The multiplier kernel has distinct coordinate characters. The
       # prime-degree top permutes them transitively, so V is its only
       # nonzero invariant translation subspace.
       basisList := [fullBasis];
     elif s>2 and s<>m and m>=5 and
          (Size(h)=Factorial(m) or 2*Size(h)=Factorial(m))
-         and ForAll(GeneratorsOfGroup(r),scalarShift) then
+         and ForAll(entries,x->x.scalar) then
       # A scalar twist of the natural A_m or S_m permutation module has
       # just the diagonal, augmentation and full spaces when the
       # augmentation is irreducible. Check irreducibility once per top.
@@ -360,7 +414,7 @@ PQAffineBlockGroups := function(s,m,h,sections)
         basisList := Filtered(MTX.BasesSubmodules(module),b->Length(b)>0 and
           (not splitOnly or Length(b)>1));
       fi;
-    elif Gcd(e,m)=1 and ForAll(GeneratorsOfGroup(r),scalarShift) then
+    elif Gcd(e,m)=1 and ForAll(entries,x->x.scalar) then
       # A scalar twist has the same invariant subspaces as the natural
       # permutation module. Coprimality excludes nonconstant scalar
       # coboundaries and kills characters of the regular cycle; the top
@@ -389,6 +443,22 @@ PQAffineBlockGroups := function(s,m,h,sections)
       basisList := Filtered(MTX.BasesSubmodules(module),b->Length(b)>0 and
         (not splitOnly or Length(b)>1));
     fi;
+    scalarSplit:=false;
+    if scalarSelected and not splitOnly and not IsSolvableGroup(h) and
+        Length(scalarBases)=4 and Set(List(scalarBases,Length))=[0,1,m-1,m] and
+        ForAll(GeneratorsOfGroup(r),x->((1^x-1) mod e)=0) then
+      # The scalar character is trivial, so R acts as H on its natural
+      # permutation module. If the augmentation is irreducible, every
+      # invariant space is a direct summand. Shapiro then proves all
+      # quotient H^1 groups vanish when the point stabilizer has no
+      # homomorphism to C_s. Check once for the top.
+      if scalarSplitCertificate=fail then
+        scalarSplitCertificate:=Gcd(s,Product(AbelianInvariants(Stabilizer(h,1))))=1
+          and PQAugmentationIrreducible(h,m,s);
+      fi;
+      scalarSplit:=scalarSplitCertificate;
+      if scalarSplit then scalarSplitCount:=scalarSplitCount+1; fi;
+    fi;
     basisCount:=Length(basisList);
     if not scalarSelected then
       phase:=Runtime();
@@ -399,16 +469,26 @@ PQAffineBlockGroups := function(s,m,h,sections)
     outBefore:=Length(out);
     for basis in basisList do
       phase:=Runtime();
-      t := PQVectorGroup(basis,cycles);
-      if standardScalarTop and not splitOnly and Length(basis)=1 then
-        # This split diagonal group has the other block system and was
-        # already selected in the product-action family. Shapiro gives
-        # H^1(H,F_s^m)=0: A_(m-1) is perfect, and the remaining quotient
-        # has order two, prime to s. Since s does not divide m, the
-        # diagonal and augmentation summands inherit this vanishing.
+      if Length(basis)=m then
+        # The top acts transitively on coordinates; a single nonzero
+        # coordinate translation generates the whole translation module
+        # under conjugation by the monomial section. No complement
+        # calculation or full translation basis is needed here.
+        g:=Group(Concatenation([cycles[1]],mons));
+        SetSize(g,s^m*Size(r));
+        Add(out,g);fullCount:=fullCount+1;
+        liftMs:=liftMs+Runtime()-phase;
         continue;
       fi;
-      if splitOnly or Length(basis)=m or standardScalarTop then
+      t := PQVectorGroup(basis,cycles);
+      if (standardScalarTop or scalarSplit) and not splitOnly and Length(basis)=1 then
+        # This split diagonal group has the other block system and was
+        # already selected in the product-action family. The applicable
+        # natural-top argument or scalar certificate proves vanishing
+        # on its translation quotient.
+        continue;
+      fi;
+      if splitOnly or standardScalarTop or scalarSplit then
         lifts := [Group(Concatenation(GeneratorsOfGroup(t),mons))];
       elif scalarSelected and IsSolvableGroup(h) then
         # H^1 of the quotient reduces to the cyclic complement acting on
@@ -466,5 +546,10 @@ PQAffineBlockGroups := function(s,m,h,sections)
             " ms\n");
     fi;
   od;
+  if IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose") then
+    Print("PQTRACE affine-cache s ",s," m ",m," top ",Size(h),
+      " distinct ",newCount," reused ",cachedCount," full ",fullCount,
+      " scalar-split ",scalarSplitCount,"\n");
+  fi;
   return out;
 end;
