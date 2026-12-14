@@ -36,9 +36,8 @@ formed only for the surviving orbit representatives.
 For solvable $H$, the regular cycle is normal in $H$. Its normalizer
 permutes the lifted factors, so the simpler factor-permutation action in
 `PQSolvableKernelTupleData` applies. When $m$ divides $e$, the cyclic module
-is no longer semisimple modulo $m$ and the constructor retains its primary
-component fallback. The branch does not claim that tuple enumeration covers
-this case.
+is no longer semisimple modulo $m$ and the semisimple tuple enumeration does not cover this case. The
+follow-up below treats the nonsemisimple component by invariant sublattices.
 
 ## Sections above the top
 
@@ -130,3 +129,65 @@ The archived-list comparisons were repeated for the remaining odd semiprime
 degrees through 100, with the degree-91 comparison still unfinished after
 at least 1,000 verified matches. The new timings use different run conditions
 from the development table.
+
+
+## Further optimization of the affine and multiplier families
+
+The follow-up branch retains the review corrections above. For solvable
+prime-degree tops, a tuple describing a multiplier kernel must be
+constant on the top's orbits on the lifted CRT factors. The code
+generates the invariant tuples directly and takes orbits under the
+top normalizer. A cyclic seed per nonzero factor, the kernel order
+and its diagonal exponent then suffice for constructing the section.
+The top's regular cycle generates the entire factor from its seed.
+Thus the section generator lists no longer need a full basis for
+every kernel. The materializing kernel interface remains available.
+
+When the regular cycle's degree divides the primary modulus, the
+semisimple decomposition is not available. For small primary components
+(the order is at most 100000), the cyclic group ring instead gives an
+ideal enumeration: form all principal ideals as row lattices containing
+the modulus lattice, close under sums and filter for invariance under
+the full top. This small-component algorithm was superseded by the maximal invariant
+sublattice traversal described below.
+
+The field and primary multiplier lifts now try certifying vanishing
+first cohomology on the composition factors of the residue-field
+permutation module, for relevant primes. The long exact sequence gives
+vanishing on every subquotient if it vanishes on the simple factors.
+For a primary multiplier quotient, its successive elementary abelian
+layers are quotients of the residue-field permutation module. Applying
+the same argument to the filtration proves vanishing on the whole
+primary quotient. Uncertified components continue through the usual
+cohomology solver. The normalizer action is built only for kernels
+having more than one cohomology class; the unique class, when it is
+the only one, is necessarily the split class.
+
+For affine lifts the same monomial generator is often used by many
+different sections. Cache its lift and scalar properties for the fixed
+top and coordinate system. If the full translation module is selected,
+one nonzero coordinate translation suffices alongside the section,
+since the top is transitive on coordinates. This constructs the same
+permutation group without materializing a full translation basis.
+Finally, for an untwisted scalar section the natural permutation module
+splits into its trivial and augmentation summands when the
+characteristic is prime to the degree. When the augmentation is
+irreducible and the point stabilizer has no homomorphism to the
+additive field, Shapiro's lemma certifies vanishing of first cohomology
+on the natural permutation module and both summands, hence on their
+quotients. The code tests these hypotheses before taking the shortcut.
+
+The [benchmark](../benchmarks/pq_affine_optimizations/README.md) records
+the measured effect in ten difficult degrees, including six with
+neither prime equal to 3.
+
+## Nonsemisimple ideals and direct scalar translation orbits
+
+The next follow-up replaces the earlier small-component ideal traversal
+and expensive large-component subgroup fallback by descending through
+maximal invariant sublattices. For solvable scalar tops it also enumerates
+translation supports as binary necklaces under the induced cyclic
+normalizer action, constructing one cyclic translation generator for
+each orbit representative. The mathematical arguments, regression scope
+and large-degree benchmarks are given in the
+[follow-up notes](../benchmarks/nonsemisimple_translation/README.md).

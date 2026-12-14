@@ -1,0 +1,25 @@
+Syntax warning: Unbound global variable in benchmarks/check_ideals_reverse.g:3\
+6
+  cycles:=PQCoordinateCycles(p,e);;top:=Group(List(GeneratorsOfGroup(h),g->PQT\
+opLift(e,g)));;
+                                                                              \
+       ^
+Syntax warning: Unbound global variable in benchmarks/check_ideals_reverse.g:3\
+8
+  if Length(old)<>Length(new) or not ForAll(new,g->ForAny(old,k->g=k)) then Er\
+ror("reverse ideal mismatch");fi;
+                                                          ^^^
+REVERSE_EQUAL 3 4 3 76
+REVERSE_EQUAL 3 4 6 52
+REVERSE_EQUAL 5 2 5 46
+REVERSE_EQUAL 5 2 10 30
+REVERSE_EQUAL 5 2 20 22
+REVERSE_EQUAL 5 2 60 14
+REVERSE_EQUAL 5 2 120 14
+REVERSE_EQUAL 7 2 7 92
+REVERSE_EQUAL 7 2 14 56
+REVERSE_EQUAL 7 2 21 44
+REVERSE_EQUAL 7 2 42 32
+REVERSE_EQUAL 7 2 168 16
+REVERSE_EQUAL 7 2 2520 16
+REVERSE_EQUAL 7 2 5040 16

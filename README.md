@@ -237,3 +237,21 @@ This program is free software; you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the Free
 Software Foundation; either version 2 of the License, or (at your option)
 any later version. See `LICENSE` for the full text.
+
+## Further affine and multiplier improvements
+
+The local follow-up branch uses compact solvable multiplier-kernel descriptors,
+cyclic primary ideals, cohomology-vanishing certificates and cached affine
+generators. See [the construction notes](docs/constructor_improvements.md)
+and [the ten-degree benchmark](benchmarks/pq_affine_optimizations/README.md)
+for the algorithms, measured savings and regression scope. The TwoP and
+PSquare dispatches are unchanged.
+
+### Nonsemisimple multiplier ideals and scalar translation supports
+
+A further optimization uses maximal invariant sublattice traversal for
+nonsemisimple primary multiplier kernels, and binary necklaces with cyclic
+translation generators for solvable scalar sections. See the [construction
+notes and benchmark](benchmarks/nonsemisimple_translation/README.md).
+The previously blocked degrees 755 and 793 now produce full lists of
+76,281 and 1,905,721 groups, respectively.
