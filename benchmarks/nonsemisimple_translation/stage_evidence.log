@@ -1,0 +1,115 @@
+degree327_improved.log
+PQTRACE scalar-necklaces s 3 m 109 top 109 factors 4 orbits 4 supports 11 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 218 factors 4 orbits 2 supports 5 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 327 factors 4 orbits 4 supports 11 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 436 factors 4 orbits 1 supports 3 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 654 factors 4 orbits 2 supports 5 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 981 factors 4 orbits 4 supports 11 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 1308 factors 4 orbits 1 supports 3 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 1962 factors 4 orbits 2 supports 5 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 2943 factors 4 orbits 4 supports 11 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 3924 factors 4 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 3 m 109 top 5886 factors 4 orbits 2 supports 5 ms 3
+PQTRACE scalar-necklaces s 3 m 109 top 11772 factors 4 orbits 1 supports 3 ms 4
+PQTRACE cyclic-primary-ideals p 3 a 3 m 3 cyclic 40 invariant 40 ms 3
+PQTRACE cyclic-primary-ideals p 3 a 3 m 3 cyclic 40 invariant 28 ms 4
+RESULT 1258 5204
+degree381_improved.log
+PQTRACE scalar-necklaces s 3 m 127 top 127 factors 1 orbits 1 supports 3 ms 3
+PQTRACE scalar-necklaces s 3 m 127 top 254 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 3 m 127 top 381 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 3 m 127 top 762 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 3 m 127 top 889 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 3 m 127 top 1143 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 3 m 127 top 1778 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 3 m 127 top 2286 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 3 m 127 top 2667 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 3 m 127 top 5334 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 3 m 127 top 8001 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 3 m 127 top 16002 factors 1 orbits 1 supports 3 ms 2
+PQTRACE cyclic-primary-ideals p 3 a 2 m 3 cyclic 16 invariant 16 ms 1
+PQTRACE cyclic-primary-ideals p 3 a 2 m 3 cyclic 16 invariant 12 ms 2
+RESULT 59936 26835
+degree511_improved.log
+PQTRACE scalar-necklaces s 7 m 73 top 73 factors 3 orbits 3 supports 7 ms 4
+PQTRACE scalar-necklaces s 7 m 73 top 146 factors 3 orbits 3 supports 7 ms 3
+PQTRACE scalar-necklaces s 7 m 73 top 219 factors 3 orbits 3 supports 7 ms 4
+PQTRACE scalar-necklaces s 7 m 73 top 292 factors 3 orbits 3 supports 7 ms 3
+PQTRACE scalar-necklaces s 7 m 73 top 438 factors 3 orbits 3 supports 7 ms 4
+PQTRACE scalar-necklaces s 7 m 73 top 584 factors 3 orbits 3 supports 7 ms 3
+PQTRACE scalar-necklaces s 7 m 73 top 657 factors 3 orbits 1 supports 3 ms 3
+PQTRACE scalar-necklaces s 7 m 73 top 876 factors 3 orbits 3 supports 7 ms 3
+PQTRACE scalar-necklaces s 7 m 73 top 1314 factors 3 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 7 m 73 top 1752 factors 3 orbits 3 supports 7 ms 3
+PQTRACE scalar-necklaces s 7 m 73 top 2628 factors 3 orbits 1 supports 3 ms 3
+PQTRACE scalar-necklaces s 7 m 73 top 5256 factors 3 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 73 m 7 top 7 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 73 m 7 top 14 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 73 m 7 top 21 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 73 m 7 top 42 factors 1 orbits 1 supports 3 ms 1
+RESULT 19261 28372
+degree57_improved.log
+PQTRACE scalar-necklaces s 3 m 19 top 19 factors 1 orbits 1 supports 3 ms 0
+PQTRACE scalar-necklaces s 3 m 19 top 38 factors 1 orbits 1 supports 3 ms 0
+PQTRACE scalar-necklaces s 3 m 19 top 57 factors 1 orbits 1 supports 3 ms 0
+PQTRACE scalar-necklaces s 3 m 19 top 114 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 3 m 19 top 171 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 3 m 19 top 342 factors 1 orbits 1 supports 3 ms 0
+PQTRACE cyclic-primary-ideals p 3 a 2 m 3 cyclic 16 invariant 16 ms 1
+PQTRACE cyclic-primary-ideals p 3 a 2 m 3 cyclic 16 invariant 12 ms 1
+RESULT 282 216
+degree755_improved.log
+PQTRACE scalar-necklaces s 5 m 151 top 151 factors 2 orbits 2 supports 5 ms 8
+PQTRACE scalar-necklaces s 5 m 151 top 302 factors 2 orbits 1 supports 3 ms 12
+PQTRACE scalar-necklaces s 5 m 151 top 453 factors 2 orbits 2 supports 5 ms 17
+PQTRACE scalar-necklaces s 5 m 151 top 755 factors 2 orbits 2 supports 5 ms 7
+PQTRACE scalar-necklaces s 5 m 151 top 906 factors 2 orbits 1 supports 3 ms 11
+PQTRACE scalar-necklaces s 5 m 151 top 1510 factors 2 orbits 1 supports 3 ms 10
+PQTRACE scalar-necklaces s 5 m 151 top 2265 factors 2 orbits 2 supports 5 ms 8
+PQTRACE scalar-necklaces s 5 m 151 top 3775 factors 2 orbits 2 supports 5 ms 24
+PQTRACE scalar-necklaces s 5 m 151 top 4530 factors 2 orbits 1 supports 3 ms 39
+PQTRACE scalar-necklaces s 5 m 151 top 7550 factors 2 orbits 1 supports 3 ms 11
+PQTRACE scalar-necklaces s 5 m 151 top 11325 factors 2 orbits 2 supports 5 ms 12
+PQTRACE scalar-necklaces s 5 m 151 top 22650 factors 2 orbits 1 supports 3 ms 7
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 46 ms 8
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 30 ms 9
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 22 ms 6
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 14 ms 8
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 14 ms 6
+RESULT 76281 40887
+TRANSITIVITY 32452
+degree781_improved.log
+PQTRACE scalar-necklaces s 11 m 71 top 71 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 11 m 71 top 142 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 11 m 71 top 355 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 11 m 71 top 497 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 11 m 71 top 710 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 11 m 71 top 994 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 11 m 71 top 2485 factors 1 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 11 m 71 top 4970 factors 1 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 71 m 11 top 11 factors 2 orbits 2 supports 5 ms 1
+PQTRACE scalar-necklaces s 71 m 11 top 22 factors 2 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 71 m 11 top 55 factors 2 orbits 2 supports 5 ms 1
+PQTRACE scalar-necklaces s 71 m 11 top 110 factors 2 orbits 1 supports 3 ms 1
+RESULT 78198 11446
+degree793_improved.log
+PQTRACE scalar-necklaces s 13 m 61 top 61 factors 20 orbits 20 supports 104975 ms 724
+PQTRACE scalar-necklaces s 13 m 61 top 122 factors 20 orbits 10 supports 215 ms 4
+PQTRACE scalar-necklaces s 13 m 61 top 183 factors 20 orbits 20 supports 104975 ms 887
+PQTRACE scalar-necklaces s 13 m 61 top 244 factors 20 orbits 5 supports 15 ms 3
+PQTRACE scalar-necklaces s 13 m 61 top 305 factors 20 orbits 4 supports 11 ms 2
+PQTRACE scalar-necklaces s 13 m 61 top 366 factors 20 orbits 10 supports 215 ms 3
+PQTRACE scalar-necklaces s 13 m 61 top 610 factors 20 orbits 2 supports 5 ms 2
+PQTRACE scalar-necklaces s 13 m 61 top 732 factors 20 orbits 5 supports 15 ms 3
+PQTRACE scalar-necklaces s 13 m 61 top 915 factors 20 orbits 4 supports 11 ms 3
+PQTRACE scalar-necklaces s 13 m 61 top 1220 factors 20 orbits 1 supports 3 ms 2
+PQTRACE scalar-necklaces s 13 m 61 top 1830 factors 20 orbits 2 supports 5 ms 2
+PQTRACE scalar-necklaces s 13 m 61 top 3660 factors 20 orbits 1 supports 3 ms 3
+PQTRACE scalar-necklaces s 61 m 13 top 13 factors 4 orbits 4 supports 11 ms 2
+PQTRACE scalar-necklaces s 61 m 13 top 26 factors 4 orbits 2 supports 5 ms 1
+PQTRACE scalar-necklaces s 61 m 13 top 39 factors 4 orbits 4 supports 11 ms 1
+PQTRACE scalar-necklaces s 61 m 13 top 52 factors 4 orbits 1 supports 3 ms 1
+PQTRACE scalar-necklaces s 61 m 13 top 78 factors 4 orbits 2 supports 5 ms 0
+PQTRACE scalar-necklaces s 61 m 13 top 156 factors 4 orbits 1 supports 3 ms 1
+RESULT 1905721 24697
+TRANSITIVITY 172993

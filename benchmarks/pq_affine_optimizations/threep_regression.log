@@ -1,0 +1,12 @@
+DESCRIPTORS_EQUAL e 2 m 127 top 127 kernels 29204 old-ms 2549 new-ms 2138
+DESCRIPTORS_EQUAL e 2 m 127 top 254 kernels 120 old-ms 317 new-ms 25
+DESCRIPTORS_EQUAL e 2 m 127 top 889 kernels 29204 old-ms 2314 new-ms 1871
+DESCRIPTORS_EQUAL e 16 m 3 top 3 kernels 25 old-ms 1 new-ms 0
+DESCRIPTORS_EQUAL e 16 m 3 top 6 kernels 25 old-ms 2 new-ms 1
+FULL_EQUAL 51 245
+FULL_EQUAL 57 282
+PRIMARY_EQUAL e 2 m 73 order 16482816 kernels 10 sections 10
+PRIMARY_EQUAL e 18 m 3 order 3 kernels 56 sections 88
+LARGE_SEED_EQUAL top 127 sections 18 groups 19
+LARGE_SEED_EQUAL top 889 sections 18 groups 19
+LARGE_SEED_EQUAL top 163849992929280 sections 14 groups 16

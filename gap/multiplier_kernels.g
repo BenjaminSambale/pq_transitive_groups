@@ -15,12 +15,15 @@ PQTupleCyclicProduct := function(left,right,modulus)
   return result;
 end;
 
-PQSolvableKernelTupleData := function(e,h,cycles,nh)
-  local m, cycle, components, part, p, a, primary, field, x,
+PQSolvableKernelTupleData := function(arg)
+  local e,h,cycles,nh,materialize,m, cycle, components, part, p, a, primary, field, x,
         polynomial, factor, cofactor, projector, coefficients, modulus,
         precision, square, first, summands, actions, choices,
         tuples, invariant, reps, out, tuple, gens, order, j, s, k,
-        diagonalExponents, diagonalExponent;
+        diagonalExponents, diagonalExponent, orbitSeeds, seedLists,
+        kernelOrders, invariantOrbits, normalizerAction;
+  e:=arg[1];h:=arg[2];cycles:=arg[3];nh:=arg[4];
+  materialize:=Length(arg)=4 or arg[5];
   m := Length(cycles);
   cycle := First(GeneratorsOfGroup(SylowSubgroup(h,m)),g->not IsOne(g));
   summands := [];
@@ -62,16 +65,34 @@ PQSolvableKernelTupleData := function(e,h,cycles,nh)
     fi;
     return PermList(perm);
   end;
-  choices := List(summands,s->[0..s.a]);
-  tuples := Cartesian(choices);
   invariant := List(GeneratorsOfGroup(h),actions);
-  tuples := Filtered(tuples,t->ForAll(invariant,g->Permuted(t,g)=t));
-  reps := List(OrbitsDomain(Group(List(GeneratorsOfGroup(nh),actions),()),
-    tuples,Permuted),o->o[1]);
+  # A tuple is H-invariant precisely when its entries are constant on
+  # the factor orbits of H. Generate such tuples directly. In particular
+  # the regular cyclic top fixes every factor, so no filtering is needed.
+  if ForAll(invariant,IsOne) then
+    tuples:=Cartesian(List(summands,s->[0..s.a]));
+  else
+    invariantOrbits:=SortedList(List(OrbitsDomain(Group(invariant,()),
+      [1..Length(summands)],OnPoints),SortedList));
+    choices:=List(invariantOrbits,o->[0..summands[o[1]].a]);
+    tuples:=List(Cartesian(choices),function(values)
+      local t,i,j;
+      t:=ListWithIdenticalEntries(Length(summands),0);
+      for i in [1..Length(values)] do
+        for j in invariantOrbits[i] do t[j]:=values[i];od;
+      od;
+      return t;
+    end);
+  fi;
+  normalizerAction:=Group(List(GeneratorsOfGroup(nh),actions),());
+  reps := List(OrbitsDomain(normalizerAction,tuples,Permuted),o->o[1]);
   out := [];
   diagonalExponents:=[];
+  seedLists:=[];
+  kernelOrders:=[];
   for tuple in reps do
     gens := [];
+    orbitSeeds:=[];
     order := 1;
     diagonalExponent:=1;
     for j in [1..Length(summands)] do
@@ -80,16 +101,23 @@ PQSolvableKernelTupleData := function(e,h,cycles,nh)
         diagonalExponent:=diagonalExponent*s.p^tuple[j];
       fi;
       if tuple[j]=s.a then continue; fi;
-      Append(gens,List(s.gens,g->g^(s.p^tuple[j])));
+      # The regular top cycle generates this entire factor from one seed.
+      Add(orbitSeeds,s.first^(s.p^tuple[j]));
+      if materialize then Append(gens,List(s.gens,g->g^(s.p^tuple[j])));fi;
       order := order*s.p^((s.a-tuple[j])*s.rank);
     od;
-    k := Group(gens,());
-    SetSize(k,order);
-    Add(out,k);
+    if materialize then
+      k := Group(gens,());
+      SetSize(k,order);
+      Add(out,k);
+    fi;
+    Add(kernelOrders,order);
+    Add(seedLists,orbitSeeds);
     Add(diagonalExponents,diagonalExponent);
   od;
   return rec(kernels:=out, tuples:=reps, summands:=summands,
-    normalizerAction:=Group(List(GeneratorsOfGroup(nh),actions),()),
+    orbitSeeds:=seedLists,kernelOrders:=kernelOrders,
+    normalizerAction:=normalizerAction,
     diagonalExponents:=diagonalExponents);
 end;
 

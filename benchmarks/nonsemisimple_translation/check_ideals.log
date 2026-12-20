@@ -1,0 +1,29 @@
+Syntax warning: Unbound global variable in benchmarks/check_ideals.g:6
+  top:=Group(List(GeneratorsOfGroup(h),x->PQTopLift(e,x)));;
+                                                    ^
+Syntax warning: Unbound global variable in benchmarks/check_ideals.g:8
+    k->ForAll(GeneratorsOfGroup(top),g->ForAll(GeneratorsOfGroup(k),v->v^g in \
+k)));;
+                                ^^^
+Syntax warning: Unbound global variable in benchmarks/check_ideals.g:10
+  if Length(old)<>Length(new) or not ForAll(old,k->ForAny(new,l->k=l)) then Er\
+ror("ideals differ");fi;
+                                                          ^^^
+PQTRACE cyclic-primary-ideals p 3 a 2 m 3 cyclic 16 invariant 16 ms 2
+IDEALS_EQUAL 9 3 16
+PQTRACE cyclic-primary-ideals p 3 a 2 m 3 cyclic 16 invariant 12 ms 2
+IDEALS_EQUAL 9 6 12
+PQTRACE cyclic-primary-ideals p 3 a 3 m 3 cyclic 40 invariant 40 ms 3
+IDEALS_EQUAL 27 3 40
+PQTRACE cyclic-primary-ideals p 3 a 3 m 3 cyclic 40 invariant 28 ms 4
+IDEALS_EQUAL 27 6 28
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 46 ms 6
+IDEALS_25_5 5 46
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 30 ms 6
+IDEALS_25_5 10 30
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 22 ms 5
+IDEALS_25_5 20 22
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 14 ms 6
+IDEALS_25_5 60 14
+PQTRACE cyclic-primary-ideals p 5 a 2 m 5 cyclic 46 invariant 14 ms 5
+IDEALS_25_5 120 14

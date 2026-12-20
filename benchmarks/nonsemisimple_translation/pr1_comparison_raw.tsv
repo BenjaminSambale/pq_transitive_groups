@@ -1,0 +1,7 @@
+degree	version	groups	constructor_ms	transitivity_ms	wall_s	peak_rss_bytes	log
+327	baseline	1258	39448	NA	40.71	339394560	degree327_baseline.log
+327	improved	1258	5195	NA	5.992	145440768	degree327_improved.log
+341	baseline	15127	25037	NA	26.112	493568000	degree341_baseline.log
+341	improved	15127	4872	NA	5.783	204750848	degree341_improved.log
+365	baseline	10131	72880	NA	74.052	520355840	degree365_baseline.log
+365	improved	10131	8300	NA	9.132	145440768	degree365_improved.log

@@ -189,7 +189,8 @@ PQPrimarySectionLifts := function(e,h,cycles,kernels,topNormalizer)
         moduli, componentModuli, words, actor, matrices, group, out, kernel,
         rows, components, choices, classes, action, orbit,
         v, crt, i, lift, combined, j, stabilizer, actionData, started, phase,
-        actorMs, componentMs, orbitMs, groupMs, trace;
+        actorMs, componentMs, orbitMs, groupMs, trace, splitTop, splitCount,
+        componentSplits, certificateMs, ell, field, zero, index;
   started:=Runtime();
   actorMs:=0; componentMs:=0; orbitMs:=0; groupMs:=0;
   trace:=IsBoundGlobal("PQVerbose") and ValueGlobal("PQVerbose");
@@ -198,29 +199,50 @@ PQPrimarySectionLifts := function(e,h,cycles,kernels,topNormalizer)
   generators := presentation.generators;
   k := Length(generators);
   top := List(generators,g->PQTopLift(e,g));
+  splitTop:=List(GeneratorsOfGroup(h),g->PQTopLift(e,g));
+  splitCount:=0;
   identity := IdentityMat(m);
   actions := List(generators,g->Permuted(identity,g^-1));
   inverses := List(generators,g->Permuted(identity,g));
   moduli := List(Collected(FactorsInt(e)),pair->pair[1]^pair[2]);
   componentModuli := Filtered(moduli,d->Gcd(d,Size(h))>1);
   crt := List(componentModuli,d->(e/d)*PowerModInt(e/d,-1,d));
-  actionData := [];
-  # Elements over H act trivially on cohomology. Use one top actor per coset.
-  phase:=Runtime();
-  for actor in RightTransversal(topNormalizer,h) do
-    if IsOne(actor) then continue; fi;
-    words := List(generators,g->LetterRepAssocWord(UnderlyingElement(Image(presentation.map,g^(actor^-1)))));
-    matrices := List(words,w->PQAffineWordMatrix(w,actions,inverses,identity,NullMat(m,m)));
-    Add(actionData,rec(lift:=PQTopLift(e,actor),
-      matrix:=TransposedMat(Concatenation(List(matrices,b->
-        TransposedMat(b*Permuted(identity,actor^-1)))))));
-  od;
-  actorMs:=Runtime()-phase;
+  componentSplits:=List(componentModuli,d->false);
+  certificateMs:=0;
+  # Each elementary abelian layer of a primary multiplier quotient is
+  # a quotient of the residue-field permutation module. If its simple
+  # factors have vanishing H^1, the long exact sequences give vanishing
+  # for every layer and hence the full primary quotient, independently
+  # of the choice of kernel and of the top normalizer.
+  if m>=7 and Length(kernels)>4 then
+    phase:=Runtime();
+    for index in [1..Length(componentModuli)] do
+      ell:=FactorsInt(componentModuli[index])[1];field:=GF(ell);
+      componentSplits[index]:=PQFieldQuotientsSplit(presentation.relators,
+        List(actions,a->a*One(field)),field);
+    od;
+    certificateMs:=Runtime()-phase;
+  fi;
+  zero:=ListWithIdenticalEntries(k*m,0);
+  # Construct the normalizer action only if a kernel has more than the
+  # single zero cohomology class. The zero class is fixed by every actor.
+  actionData := fail;
   out := [];
   for kernel in kernels do
     phase:=Runtime();
+    if ForAll(componentSplits,x->x) then
+      # All primary components split simultaneously for every kernel.
+      group:=Group(Concatenation(GeneratorsOfGroup(kernel),splitTop));
+      SetSize(group,Size(kernel)*Size(h));
+      Add(out,group);splitCount:=splitCount+1;
+      groupMs:=groupMs+Runtime()-phase;
+      continue;
+    fi;
     rows := List(GeneratorsOfGroup(kernel),x->List([0..m-1],j->((j*e+1)^x-1) mod e));
-    components := List(componentModuli,function(d)
+    components := List([1..Length(componentModuli)],function(i)
+      local d;
+      d:=componentModuli[i];
+      if componentSplits[i] then return rec(classes:=[zero],reduce:=v->zero);fi;
       if IsPrimeInt(d) then
         return PQPrimaryFieldComponent(d,rows,actions,presentation.relators);
       fi;
@@ -230,6 +252,28 @@ PQPrimarySectionLifts := function(e,h,cycles,kernels,topNormalizer)
     choices := List(components,c->c.classes);
     classes := Cartesian(choices);
     if IsEmpty(components) then classes := [[]]; fi;
+    if Length(classes)=1 then
+      phase:=Runtime();
+      group:=Group(Concatenation(GeneratorsOfGroup(kernel),splitTop));
+      SetSize(group,Size(kernel)*Size(h));
+      Add(out,group);splitCount:=splitCount+1;
+      groupMs:=groupMs+Runtime()-phase;
+      continue;
+    fi;
+    if actionData=fail then
+      # Elements over H act trivially on cohomology. One actor per coset
+      # suffices, and the resulting matrices are reused for later kernels.
+      phase:=Runtime();actionData:=[];
+      for actor in RightTransversal(topNormalizer,h) do
+        if IsOne(actor) then continue; fi;
+        words := List(generators,g->LetterRepAssocWord(UnderlyingElement(Image(presentation.map,g^(actor^-1)))));
+        matrices := List(words,w->PQAffineWordMatrix(w,actions,inverses,identity,NullMat(m,m)));
+        Add(actionData,rec(lift:=PQTopLift(e,actor),
+          matrix:=TransposedMat(Concatenation(List(matrices,b->
+            TransposedMat(b*Permuted(identity,actor^-1)))))));
+      od;
+      actorMs:=Runtime()-phase;
+    fi;
     stabilizer := Filtered(actionData,a->kernel^a.lift=kernel);
     # Apply the same actor across the primary components.
     action := function(tuple,a)
@@ -258,6 +302,9 @@ PQPrimarySectionLifts := function(e,h,cycles,kernels,topNormalizer)
           " groups ",Length(out)," actors ",actorMs," components ",componentMs,
           " orbits ",orbitMs," groups-ms ",groupMs," total ",Runtime()-started,
           " ms\n");
+    Print("PQTRACE primary-singletons e ",e," m ",m," kernels ",
+      Length(kernels)," skipped ",splitCount," certificate-ms ",certificateMs,
+      " certified-components ",Number(componentSplits,x->x),"\n");
   fi;
   return out;
 end;
